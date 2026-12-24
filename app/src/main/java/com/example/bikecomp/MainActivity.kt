@@ -63,6 +63,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import org.osmdroid.util.BoundingBox
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -76,7 +77,6 @@ import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.tileprovider.tilesource.XYTileSource
-import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
@@ -216,7 +216,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
 
     var autoFollow by remember { mutableStateOf(true) }
     var courseUp by remember { mutableStateOf(true) }
-    var useCyclOSM by remember { mutableStateOf(true) }
+    var useCycleOSM by remember { mutableStateOf(true) }
     var isProgrammaticMove by remember { mutableStateOf(false) }
 
     val resetRide: () -> Unit = {
@@ -492,7 +492,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 update = { map ->
                                     if (map.width <= 0 || map.height <= 0) return@AndroidView
 
-                                    val desiredSource = if (useCyclOSM) cyclosmTileSource else TileSourceFactory.MAPNIK
+                                    val desiredSource = if (useCycleOSM) cyclosmTileSource else TileSourceFactory.MAPNIK
                                     if (map.tileProvider.tileSource.name() != desiredSource.name()) {
                                         map.setTileSource(desiredSource)
                                     }
@@ -712,10 +712,10 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
                             }
                             OutlinedButton(
-                                onClick = { useCyclOSM = !useCyclOSM },
+                                onClick = { useCycleOSM = !useCycleOSM },
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text(if (useCyclOSM) "CyclOSM" else "OSM")
+                                Text(if (useCycleOSM) "CyclOSM" else "OSM")
                             }
                             OutlinedButton(
                                 onClick = {
