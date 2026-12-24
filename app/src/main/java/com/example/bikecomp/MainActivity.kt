@@ -319,8 +319,14 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                     mapView.post {
                         isProgrammaticMove = true
                         if (parsed.size >= 2) {
+                            val points = parsed.map { it.point }
                             mapView.zoomToBoundingBox(
-                                BoundingBox.fromGeoPoints(parsed.map { it.point }),
+                                BoundingBox(
+                                    points.maxOf { it.latitude },
+                                    points.maxOf { it.longitude },
+                                    points.minOf { it.latitude },
+                                    points.minOf { it.longitude }
+                                ),
                                 false,
                                 100
                             )
