@@ -76,6 +76,7 @@ import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
@@ -314,9 +315,18 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                 trackPoints = parsed
                 closestIndex = 0
                 if (parsed.isNotEmpty()) {
+                    autoFollow = false
                     mapView.post {
                         isProgrammaticMove = true
-                        mapView.controller.setCenter(parsed.first().point)
+                        if (parsed.size >= 2) {
+                            mapView.zoomToBoundingBox(
+                                BoundingBox.fromGeoPoints(parsed.map { it.point }),
+                                false,
+                                100
+                            )
+                        } else {
+                            mapView.controller.setCenter(parsed.first().point)
+                        }
                         isProgrammaticMove = false
                         mapView.invalidate()
                     }
