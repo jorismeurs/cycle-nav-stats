@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.drawable.BitmapDrawable
 import android.location.Location
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -93,7 +94,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         Configuration.getInstance().apply {
-            userAgentValue = "SimpleBike/1.0 (com.example.bikecomp)"
+            userAgentValue = "SimpleBike/1.0 (com.example.simplebike)"
             load(this@MainActivity, getSharedPreferences("osmdroid", MODE_PRIVATE))
         }
 
@@ -112,7 +113,8 @@ private data class TelemetrySample(
     val speedKmh: Float,
     val distanceKm: Float,
     val movingSeconds: Long,
-    val watts: Int
+    val watts: Int,
+    val heartRateBpm: Int
 )
 
 private val cyclosmTileSource: OnlineTileSourceBase = object : XYTileSource(
@@ -227,6 +229,10 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var estimatedWatts by remember { mutableStateOf(0) }
     var bearingDeg by remember { mutableFloatStateOf(0f) }
 
+    var heartRateBpm by remember { mutableStateOf(0) }
+    var hrState by remember { mutableStateOf(HrConnectionState.DISCONNECTED) }
+    var hrDeviceName by remember { mutableStateOf<String?>(null) }
+
     var telemetryHistory by remember { mutableStateOf<List<TelemetrySample>>(emptyList()) }
 
     val defaultCenter = remember { GeoPoint(51.892, 5.898) }
@@ -250,6 +256,55 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         lastFixTimeMs = null
         lastLocation = null
         telemetryHistory = emptyList()
+    }
+
+    val hrManager = remember {
+        BleHeartRateManager(
+            context = context,
+            onBpm = { bpm -> heartRateBpm = bpm },
+            onStateChange = { state, name ->
+                hrState = state
+                hrDeviceName = name
+                if (state == HrConnectionState.DISCONNECTED) {
+                    heartRateBpm = 0
+                }
+            }
+        )
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            hrManager.disconnect()
+        }
+    }
+
+    val blePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results.values.all { it }) {
+            hrManager.startScanAndConnect()
+        }
+    }
+
+    val toggleHrConnection: () -> Unit = {
+        if (hrState != HrConnectionState.DISCONNECTED) {
+            hrManager.disconnect()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val needed = arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT
+            )
+            val hasAll = needed.all {
+                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+            }
+            if (hasAll) {
+                hrManager.startScanAndConnect()
+            } else {
+                blePermissionLauncher.launch(needed)
+            }
+        } else {
+            hrManager.startScanAndConnect()
+        }
     }
 
     val startPinDrawable = remember {
@@ -444,7 +499,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                 speedKmh = currentSpeedKmh.toFloat(),
                 distanceKm = distanceKm.toFloat(),
                 movingSeconds = movingSeconds,
-                watts = estimatedWatts
+                watts = estimatedWatts,
+                heartRateBpm = heartRateBpm
             )
             telemetryHistory = (telemetryHistory + sample).takeLast(900)
         }
@@ -627,6 +683,28 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xCC121212))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    val hrBadgeText = when (hrState) {
+                                        HrConnectionState.DISCONNECTED -> "HR: off"
+                                        HrConnectionState.SCANNING -> "HR: scanning..."
+                                        HrConnectionState.CONNECTING -> "HR: connecting..."
+                                        HrConnectionState.CONNECTED -> {
+                                            val label = hrDeviceName ?: "Coros HR"
+                                            if (heartRateBpm > 0) "$label: $heartRateBpm bpm" else "$label: -- bpm"
+                                        }
+                                    }
+                                    Text(
+                                        text = hrBadgeText,
+                                        color = if (hrState == HrConnectionState.CONNECTED) Color(0xFFFF5252) else Color.LightGray,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
                             }
 
                             if (!autoFollow && currentLocation != null) {
@@ -657,7 +735,12 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                StatCard("MOVING", formatDuration(movingSeconds), "≥8 km/h", Modifier.weight(1f))
+                                StatCard(
+                                    "HEART RATE",
+                                    if (heartRateBpm > 0) "$heartRateBpm" else "--",
+                                    "bpm",
+                                    Modifier.weight(1f)
+                                )
                                 StatCard("POWER", "$estimatedWatts", "W est.", Modifier.weight(1f))
                             }
                         }
@@ -726,21 +809,23 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
                             }
                             OutlinedButton(
+                                onClick = toggleHrConnection,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    when (hrState) {
+                                        HrConnectionState.DISCONNECTED -> "Pair HR"
+                                        HrConnectionState.SCANNING -> "Scanning..."
+                                        HrConnectionState.CONNECTING -> "Connecting..."
+                                        HrConnectionState.CONNECTED -> "HR: $heartRateBpm"
+                                    }
+                                )
+                            }
+                            OutlinedButton(
                                 onClick = { useCyclOSM = !useCyclOSM },
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text(if (useCyclOSM) "CyclOSM" else "OSM")
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    courseUp = !courseUp
-                                    if (courseUp) {
-                                        autoFollow = true
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text(if (courseUp) "Course Up" else "North Up")
                             }
                         }
                     }
@@ -768,11 +853,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                     .fillMaxSize()
                             )
                             LiveGraphCard(
-                                label = "DISTANCE",
-                                value = "%.2f".format(distanceKm),
-                                unit = "km",
-                                values = telemetryHistory.map { it.distanceKm },
-                                lineColor = Color(0xFF66BB6A),
+                                label = "HEART RATE",
+                                value = if (heartRateBpm > 0) "$heartRateBpm" else "--",
+                                unit = "bpm",
+                                values = telemetryHistory.map { it.heartRateBpm.toFloat() },
+                                lineColor = Color(0xFFFF5252),
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxSize()
@@ -799,7 +884,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 value = "$estimatedWatts",
                                 unit = "W est.",
                                 values = telemetryHistory.map { it.watts.toFloat() },
-                                lineColor = Color(0xFFFF5252),
+                                lineColor = Color(0xFF66BB6A),
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxSize()
@@ -808,8 +893,14 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Text(
+                                text = "Dist: ${"%.2f".format(distanceKm)} km  •  Move: ${formatDuration(movingSeconds)}",
+                                fontSize = 12.sp,
+                                color = Color.LightGray
+                            )
                             OutlinedButton(
                                 onClick = resetRide,
                                 shape = RoundedCornerShape(12.dp)
@@ -886,7 +977,7 @@ fun LiveGraphCard(
         ) {
             if (values.size < 2) {
                 Text(
-                    text = "Waiting for GPS...",
+                    text = "Waiting for data...",
                     fontSize = 12.sp,
                     color = Color.Gray,
                     modifier = Modifier.align(Alignment.Center)
