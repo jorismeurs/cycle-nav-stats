@@ -63,7 +63,6 @@ import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import org.osmdroid.util.BoundingBox
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -77,6 +76,7 @@ import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
@@ -140,11 +140,15 @@ private class RiderLocationOverlay(
     private val pointProvider: () -> GeoPoint?
 ) : Overlay() {
     private val screenPoint = Point()
-    private val outerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.parseColor("#66FFEB3B")
+        style = Paint.Style.FILL
+    }
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
         style = Paint.Style.FILL
     }
-    private val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.parseColor("#FFEB3B")
         style = Paint.Style.FILL
     }
@@ -155,8 +159,9 @@ private class RiderLocationOverlay(
         mapView.projection.toPixels(pt, screenPoint)
         val cx = screenPoint.x.toFloat()
         val cy = screenPoint.y.toFloat()
-        canvas.drawCircle(cx, cy, 24f, outerPaint)
-        canvas.drawCircle(cx, cy, 15f, innerPaint)
+        canvas.drawCircle(cx, cy, 38f, ringPaint)
+        canvas.drawCircle(cx, cy, 24f, borderPaint)
+        canvas.drawCircle(cx, cy, 16f, corePaint)
     }
 }
 
@@ -190,6 +195,23 @@ private fun createCircleDrawable(
     }
 }
 
+private fun computeBoundingBox(points: List<TrackPoint>): BoundingBox? {
+    if (points.isEmpty()) return null
+    var minLat = Double.MAX_VALUE
+    var maxLat = -Double.MAX_VALUE
+    var minLon = Double.MAX_VALUE
+    var maxLon = -Double.MAX_VALUE
+    for (tp in points) {
+        val lat = tp.point.latitude
+        val lon = tp.point.longitude
+        if (lat < minLat) minLat = lat
+        if (lat > maxLat) maxLat = lat
+        if (lon < minLon) minLon = lon
+        if (lon > maxLon) maxLon = lon
+    }
+    return BoundingBox(maxLat, maxLon, minLat, minLon)
+}
+
 @SuppressLint("MissingPermission")
 @Composable
 fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
@@ -216,7 +238,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
 
     var autoFollow by remember { mutableStateOf(true) }
     var courseUp by remember { mutableStateOf(true) }
-    var useCycleOSM by remember { mutableStateOf(true) }
+    var useCyclOSM by remember { mutableStateOf(true) }
     var isProgrammaticMove by remember { mutableStateOf(false) }
 
     val resetRide: () -> Unit = {
@@ -233,7 +255,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     val startPinDrawable = remember {
         createCircleDrawable(
             context = context,
-            sizePx = 42,
+            sizePx = 44,
             fillColor = android.graphics.Color.parseColor("#2E7D32"),
             strokeColor = android.graphics.Color.WHITE,
             strokeWidthPx = 5f
@@ -243,7 +265,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     val finishPinDrawable = remember {
         createCircleDrawable(
             context = context,
-            sizePx = 42,
+            sizePx = 44,
             fillColor = android.graphics.Color.parseColor("#D32F2F"),
             strokeColor = android.graphics.Color.WHITE,
             strokeWidthPx = 5f
@@ -262,6 +284,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             maxZoomLevel = 18.0
             controller.setZoom(15.0)
             controller.setCenter(defaultCenter)
+            overlays.add(riderOverlay)
             addMapListener(object : MapListener {
                 override fun onScroll(event: ScrollEvent?): Boolean {
                     if (!isProgrammaticMove && event != null && (event.x != 0 || event.y != 0)) {
@@ -315,21 +338,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                 trackPoints = parsed
                 closestIndex = 0
                 if (parsed.isNotEmpty()) {
-                    autoFollow = false
+                    val box = computeBoundingBox(parsed)
                     mapView.post {
                         isProgrammaticMove = true
-                        if (parsed.size >= 2) {
-                            val points = parsed.map { it.point }
-                            mapView.zoomToBoundingBox(
-                                BoundingBox(
-                                    points.maxOf { it.latitude },
-                                    points.maxOf { it.longitude },
-                                    points.minOf { it.latitude },
-                                    points.minOf { it.longitude }
-                                ),
-                                false,
-                                100
-                            )
+                        if (box != null && box.latitudeSpan > 0.0001 && box.longitudeSpan > 0.0001) {
+                            mapView.zoomToBoundingBox(box, false, 80)
                         } else {
                             mapView.controller.setCenter(parsed.first().point)
                         }
@@ -490,27 +503,26 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             AndroidView(
                                 factory = { mapView },
                                 update = { map ->
-                                    if (map.width <= 0 || map.height <= 0) return@AndroidView
-
-                                    val desiredSource = if (useCycleOSM) cyclosmTileSource else TileSourceFactory.MAPNIK
+                                    val desiredSource = if (useCyclOSM) cyclosmTileSource else TileSourceFactory.MAPNIK
                                     if (map.tileProvider.tileSource.name() != desiredSource.name()) {
                                         map.setTileSource(desiredSource)
                                     }
 
-                                    map.overlays.clear()
+                                    map.overlays.removeAll { it !== riderOverlay }
 
                                     if (trackPoints.size >= 2) {
-                                        val backingLine = Polyline().apply {
+                                        val backingLine = Polyline(map).apply {
                                             setPoints(trackPoints.map { it.point })
                                             outlinePaint.color = android.graphics.Color.parseColor("#CC000000")
-                                            outlinePaint.strokeWidth = 15f
+                                            outlinePaint.strokeWidth = 18f
                                             outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                                             outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                                         }
-                                        map.overlays.add(backingLine)
+                                        map.overlays.add(0, backingLine)
 
                                         val step = 2
                                         var i = 0
+                                        var insertIdx = 1
                                         while (i < trackPoints.lastIndex) {
                                             val endIdx = (i + step).coerceAtMost(trackPoints.lastIndex)
                                             val smoothStartIdx = (i - 1).coerceAtLeast(0)
@@ -523,14 +535,14 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                             )
                                             val segmentGrade = dEle / dDist
 
-                                            val segmentLine = Polyline().apply {
+                                            val segmentLine = Polyline(map).apply {
                                                 setPoints(trackPoints.subList(i, endIdx + 1).map { it.point })
                                                 outlinePaint.color = interpolatedGradeColor(segmentGrade)
-                                                outlinePaint.strokeWidth = 10f
+                                                outlinePaint.strokeWidth = 12f
                                                 outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                                                 outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                                             }
-                                            map.overlays.add(segmentLine)
+                                            map.overlays.add(insertIdx++, segmentLine)
 
                                             i = endIdx
                                         }
@@ -551,7 +563,9 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                         map.overlays.add(finishMarker)
                                     }
 
-                                    map.overlays.add(riderOverlay)
+                                    if (riderOverlay !in map.overlays) {
+                                        map.overlays.add(riderOverlay)
+                                    }
 
                                     currentLocation?.let { pt ->
                                         if (autoFollow) {
@@ -712,10 +726,10 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
                             }
                             OutlinedButton(
-                                onClick = { useCycleOSM = !useCycleOSM },
+                                onClick = { useCyclOSM = !useCyclOSM },
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text(if (useCycleOSM) "CyclOSM" else "OSM")
+                                Text(if (useCyclOSM) "CyclOSM" else "OSM")
                             }
                             OutlinedButton(
                                 onClick = {
@@ -1064,7 +1078,7 @@ private fun formatDuration(totalSeconds: Long): String {
 private fun estimatePowerWatts(
     speedKmh: Double,
     grade: Double = 0.0,
-    totalMassKg: Double = 85.0,
+    totalMassKg: Double = 70.0,
     cda: Double = 0.40,
     crr: Double = 0.005
 ): Int {
