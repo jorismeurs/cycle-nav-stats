@@ -10,6 +10,7 @@ BikeComp is a cycling Android app that combines live GPS telemetry with GPX rout
 - View route start and finish markers.
 - Color route segments by estimated grade.
 - Track speed, distance, moving time, and estimated power.
+- Pair a Bluetooth LE heart-rate monitor and display live heart rate.
 - Display an elevation profile and remaining distance along the loaded route.
 - Swipe between the ride dashboard and live telemetry graphs.
 - Reset the ride statistics while keeping the app open.
@@ -23,9 +24,12 @@ The first page shows the route map and a compact ride summary:
 - **Distance** accumulated from consecutive GPS positions
 - **Moving time** while speed is at least 8 km/h
 - **Estimated power** in watts
+- **Heart rate** from a paired Bluetooth LE monitor
 - **Elevation** and remaining route distance
 
-The second page provides live graphs for speed, distance, moving time, and estimated power. The app retains the latest 900 telemetry samples.
+The page also shows the current GPS, GPX, and heart-rate connection status.
+
+The second page provides live graphs for speed, heart rate, moving time, and estimated power. The app retains the latest 900 telemetry samples.
 
 ## GPX support
 
@@ -36,6 +40,12 @@ The second page provides live graphs for speed, distance, moving time, and estim
 - Cumulative distance from the start, calculated between consecutive points
 
 Latitude or longitude values that cannot be parsed are skipped. Missing elevation values default to `0.0`.
+
+## Heart-rate monitor support
+
+The app connects to a Bluetooth Low Energy heart-rate monitor through the standard Heart Rate Service. Use **Pair HR** on the dashboard to start scanning; use the same control to disconnect an active connection.
+
+Heart-rate data is shown in both the dashboard and telemetry graph. On Android 12 and newer, the app requests Bluetooth scan and connection permissions when pairing. On older Android versions, it starts BLE scanning directly.
 
 ## Location and estimated power
 
@@ -54,6 +64,8 @@ Power is shown as zero below 8 km/h. This is an estimate, not a calibrated power
 
 - Android device with GPS/location services
 - Location permission granted for live ride tracking
+- Bluetooth enabled for an optional BLE heart-rate monitor
+- Bluetooth scan and connection permissions on Android 12 or newer
 - Internet access for map tiles
 
 ## Running or installing
