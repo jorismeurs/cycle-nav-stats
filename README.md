@@ -11,6 +11,7 @@ BikeComp is an Android cycling dashboard for rides with GPX routes. It combines 
 - Start with a default map position and automatically center loaded routes.
 - Color route segments by estimated grade.
 - Track speed, distance, moving time, and estimated power.
+- Automatically import current wind speed and direction for the GPS location.
 - Pair a Bluetooth LE heart-rate monitor and display live heart rate.
 - View an elevation profile with current elevation and remaining route distance.
 - Swipe between the ride dashboard and live telemetry graphs.
@@ -60,6 +61,7 @@ When route and GPS data are available, estimated power is calculated from speed 
 - Drivetrain efficiency: 97%
 
 Power is shown as zero below 8 km/h. This is an estimate, not a calibrated power-meter reading.
+Current wind conditions are fetched from Open-Meteo using the device's GPS location and refreshed every 10 minutes. Internet access is required; when wind data is unavailable, the power estimate uses calm conditions.
 
 ## Requirements
 

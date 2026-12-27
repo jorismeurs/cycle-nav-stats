@@ -11,6 +11,7 @@ import android.location.Location
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -35,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -57,8 +57,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -86,6 +84,14 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.atan
@@ -93,6 +99,11 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.PI
+
+private data class WindConditions(
+    val speedMps: Double,
+    val directionDeg: Double
+)
 
 class MainActivity : ComponentActivity() {
     private lateinit var locationClient: FusedLocationProviderClient
@@ -238,10 +249,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var smoothedSpeedKmh by remember { mutableStateOf(0.0) }
     var previousSmoothedSpeedKmh by remember { mutableStateOf<Double?>(null) }
     var previousSpeedUpdateTimeMs by remember { mutableStateOf<Long?>(null) }
-    var windSpeedMps by remember { mutableStateOf(0.0) }
-    var windDirectionDeg by remember { mutableStateOf(0.0) }
-    var windSpeedText by remember { mutableStateOf("0") }
-    var windDirectionText by remember { mutableStateOf("0") }
+    var windConditions by remember { mutableStateOf<WindConditions?>(null) }
+    var windStatus by remember { mutableStateOf("Waiting for GPS") }
 
     var heartRateBpm by remember { mutableStateOf(0) }
     var hrState by remember { mutableStateOf(HrConnectionState.DISCONNECTED) }
@@ -523,8 +532,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                     speedKmh = smoothedSpeedKmh,
                     grade = grade,
                     accelerationMps2 = accelerationMps2,
-                    windSpeedMps = windSpeedMps,
-                    windDirectionDeg = windDirectionDeg,
+                    windSpeedMps = windConditions?.speedMps ?: 0.0,
+                    windDirectionDeg = windConditions?.directionDeg ?: 0.0,
                     riderBearingDeg = bearingDeg.toDouble()
                 )
             } else {
@@ -565,6 +574,39 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         }
 
         onDispose { locationClient.removeLocationUpdates(callback) }
+    }
+
+    LaunchedEffect(hasPermission) {
+        if (!hasPermission) {
+            windStatus = "Location permission required"
+            return@LaunchedEffect
+        }
+
+        while (true) {
+            val location = currentLocation
+            if (location == null) {
+                windStatus = "Waiting for GPS"
+                delay(5_000L)
+                continue
+            }
+
+            windStatus = "Updating..."
+            try {
+                windConditions = withContext(Dispatchers.IO) {
+                    fetchWindConditions(location.latitude, location.longitude)
+                }
+                windStatus = ""
+                delay(10 * 60 * 1000L)
+            } catch (error: IOException) {
+                Log.w("BikeComp", "Unable to fetch wind conditions", error)
+                windStatus = "Unavailable; retrying"
+                delay(60_000L)
+            } catch (error: JSONException) {
+                Log.w("BikeComp", "Invalid wind conditions response", error)
+                windStatus = "Unavailable; retrying"
+                delay(60_000L)
+            }
+        }
     }
 
     Column(
@@ -784,28 +826,15 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedTextField(
-                                    value = windSpeedText,
-                                    onValueChange = { value ->
-                                        windSpeedText = value
-                                        windSpeedMps = value.toDoubleOrNull()?.coerceIn(0.0, 50.0) ?: 0.0
-                                    },
-                                    label = { Text("Wind speed (m/s)") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true
-                                )
-                                OutlinedTextField(
-                                    value = windDirectionText,
-                                    onValueChange = { value ->
-                                        windDirectionText = value
-                                        windDirectionDeg =
-                                            value.toDoubleOrNull()?.coerceIn(0.0, 360.0) ?: 0.0
-                                    },
-                                    label = { Text("Wind from (degrees)") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                    modifier = Modifier.weight(1f),
-                                    singleLine = true
+                                Text(
+                                    text = windConditions?.let {
+                                        "Wind: %.1f m/s from %.0f°".format(
+                                            it.speedMps,
+                                            it.directionDeg
+                                        )
+                                    } ?: "Wind: $windStatus",
+                                    color = if (windConditions == null) Color.Gray else Color.LightGray,
+                                    fontSize = 13.sp
                                 )
                             }
                         }
@@ -1222,6 +1251,34 @@ private fun formatDuration(totalSeconds: Long): String {
         "%d:%02d:%02d".format(hours, minutes, seconds)
     } else {
         "%02d:%02d".format(minutes, seconds)
+    }
+}
+
+private fun fetchWindConditions(latitude: Double, longitude: Double): WindConditions {
+    val url = URL(
+        "https://api.open-meteo.com/v1/forecast" +
+            "?latitude=$latitude&longitude=$longitude" +
+            "&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms"
+    )
+    val connection = url.openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 10_000
+        connection.requestMethod = "GET"
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+            throw IOException("Wind service returned HTTP ${connection.responseCode}")
+        }
+
+        val current = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+            .getJSONObject("current")
+        val speed = current.getDouble("wind_speed_10m")
+        val direction = current.getDouble("wind_direction_10m")
+        if (!speed.isFinite() || speed < 0.0 || !direction.isFinite()) {
+            throw JSONException("Wind service returned invalid wind values")
+        }
+        return WindConditions(speedMps = speed, directionDeg = direction.mod(360.0))
+    } finally {
+        connection.disconnect()
     }
 }
 
