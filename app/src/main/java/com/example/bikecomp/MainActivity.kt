@@ -75,7 +75,6 @@ import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -244,7 +243,6 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
 
     var autoFollow by remember { mutableStateOf(true) }
     var courseUp by remember { mutableStateOf(true) }
-    var useCyclOSM by remember { mutableStateOf(true) }
     var isProgrammaticMove by remember { mutableStateOf(false) }
 
     val resetRide: () -> Unit = {
@@ -559,9 +557,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             AndroidView(
                                 factory = { mapView },
                                 update = { map ->
-                                    val desiredSource = if (useCyclOSM) cyclosmTileSource else TileSourceFactory.MAPNIK
-                                    if (map.tileProvider.tileSource.name() != desiredSource.name()) {
-                                        map.setTileSource(desiredSource)
+                                    if (map.tileProvider.tileSource.name() != cyclosmTileSource.name()) {
+                                        map.setTileSource(cyclosmTileSource)
                                     }
 
                                     map.overlays.removeAll { it !== riderOverlay }
@@ -820,12 +817,6 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                         HrConnectionState.CONNECTED -> "HR: $heartRateBpm"
                                     }
                                 )
-                            }
-                            OutlinedButton(
-                                onClick = { useCyclOSM = !useCyclOSM },
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                Text(if (useCyclOSM) "CyclOSM" else "OSM")
                             }
                         }
                     }
