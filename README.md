@@ -1,35 +1,36 @@
 # BikeComp
 
-BikeComp is a cycling Android app that combines live GPS telemetry with GPX route navigation. It uses an OpenStreetMap-based map, supports GPX course visualization and elevation, and displays ride statistics during a trip.
+BikeComp is an Android cycling dashboard for rides with GPX routes. It combines live GPS telemetry, CyclOSM/OpenStreetMap map data, route elevation, and optional Bluetooth heart-rate monitoring.
 
 ## Features
 
 - Load a GPX route from the device and automatically fit it to the map.
-- Follow the current GPS position with optional course-up or north-up map orientation.
-- Switch between CyclOSM and standard OpenStreetMap map tiles.
-- View route start and finish markers.
+- Follow the current GPS position on the map.
+- Use course-up or north-up map orientation.
+- View route progress and elevation along the loaded GPX track.
+- Start with a default map position and automatically center loaded routes.
 - Color route segments by estimated grade.
 - Track speed, distance, moving time, and estimated power.
 - Pair a Bluetooth LE heart-rate monitor and display live heart rate.
-- Display an elevation profile and remaining distance along the loaded route.
+- View an elevation profile with current elevation and remaining route distance.
 - Swipe between the ride dashboard and live telemetry graphs.
-- Reset the ride statistics while keeping the app open.
-- Keep the screen active while the app is running.
+- Reset ride statistics without closing the app.
+- Keep the screen active while BikeComp is running.
 
 ## Ride dashboard
 
-The first page shows the route map and a compact ride summary:
+The first page combines the route map with a compact ride summary:
 
 - **Speed** in km/h
-- **Distance** accumulated from consecutive GPS positions
-- **Moving time** while speed is at least 8 km/h
+- **Distance** accumulated from GPS positions
+- **Moving time** accumulated while speed is at least 8 km/h
 - **Estimated power** in watts
 - **Heart rate** from a paired Bluetooth LE monitor
 - **Elevation** and remaining route distance
 
-The page also shows the current GPS, GPX, and heart-rate connection status.
+The app also shows the current GPS, GPX, and heart-rate connection status.
 
-The second page provides live graphs for speed, heart rate, moving time, and estimated power. The app retains the latest 900 telemetry samples.
+The second page provides live graphs for speed, heart rate, moving time, and estimated power. BikeComp retains the latest 900 telemetry samples.
 
 ## GPX support
 
@@ -37,39 +38,42 @@ The second page provides live graphs for speed, heart rate, moving time, and est
 
 - Latitude and longitude from the track-point attributes
 - Elevation from the `<ele>` element
-- Cumulative distance from the start, calculated between consecutive points
+- Cumulative distance from the start, calculated between consecutive track points
 
-Latitude or longitude values that cannot be parsed are skipped. Missing elevation values default to `0.0`.
+Track points with invalid latitude or longitude values are skipped. Missing elevation values default to `0.0`.
 
 ## Heart-rate monitor support
 
-The app connects to a Bluetooth Low Energy heart-rate monitor through the standard Heart Rate Service. Use **Pair HR** on the dashboard to start scanning; use the same control to disconnect an active connection.
+BikeComp connects to a Bluetooth Low Energy heart-rate monitor through the standard Heart Rate Service. Use **Pair HR** on the dashboard to start scanning. Use the same control to disconnect an active connection.
 
-Heart-rate data is shown in both the dashboard and telemetry graph. On Android 12 and newer, the app requests Bluetooth scan and connection permissions when pairing. On older Android versions, it starts BLE scanning directly.
+Heart-rate data appears in both the dashboard and telemetry graph. The app uses Android 13's GATT notification API when available and supports older Android notification callbacks.
 
-## Location and estimated power
+## Location and power estimate
 
-BikeComp requests fine and coarse location permissions and uses the Android Fused Location Provider at high accuracy. The moving-distance calculation uses GPS locations until the app is reset or restarted.
+BikeComp requests fine and coarse location permissions and uses the Android Fused Location Provider at high accuracy. Distance and movement totals continue until **Reset Ride** is pressed or the app is restarted.
 
-When route and GPS data are available, estimated power is based on speed and route grade using:
+When route and GPS data are available, estimated power is calculated from speed and route grade using:
 
 - Rider and bicycle mass: 70 kg
 - Aerodynamic drag area: 0.40 m²
 - Rolling resistance coefficient: 0.005
 - Drivetrain efficiency: 97%
 
-Power is shown as zero below 8 km/h. This is an estimate, not a calibrated power-meter measurement.
+Power is shown as zero below 8 km/h. This is an estimate, not a calibrated power-meter reading.
 
 ## Requirements
 
 - Android device with GPS/location services
 - Location permission granted for live ride tracking
 - Bluetooth enabled for an optional BLE heart-rate monitor
-- Bluetooth scan and connection permissions on Android 12 or newer
-- Internet access for map tiles
+- Internet access for CyclOSM map tiles
 
-## Running or installing
+## Install
 
-A prebuilt debug APK is available at [`apk/app-debug.apk`](apk/app-debug.apk).
+The repository includes a prebuilt debug APK:
 
-To build the app from source, open the project in Android Studio or run the Gradle build for the `app` module with an Android SDK configured.
+[`apk/app-debug.apk`](apk/app-debug.apk)
+
+## Build from source
+
+Open the project in Android Studio with an Android SDK and the required Compose, osmdroid, and Google Play Services dependencies configured. The repository currently contains the Android source and prebuilt APK; a Gradle wrapper and build scripts are not included.
