@@ -78,4 +78,16 @@ The repository includes a prebuilt debug APK:
 
 ## Build from source
 
-Open the project in Android Studio with an Android SDK and the required Compose, osmdroid, and Google Play Services dependencies configured. The repository currently contains the Android source and prebuilt APK; a Gradle wrapper and build scripts are not included.
+Open the project in Android Studio or run `./gradlew assembleDebug` with Android SDK 35 installed.
+
+## Privacy
+
+BikeComp uses device location, Bluetooth heart-rate data, CyclOSM/OpenStreetMap, and Open-Meteo. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for details.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+BikeComp is licensed under the [MIT License](LICENSE).
