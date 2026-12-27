@@ -105,6 +105,11 @@ private data class WindConditions(
     val directionDeg: Double
 )
 
+private val compassDirections = arrayOf(
+    "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+    "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"
+)
+
 class MainActivity : ComponentActivity() {
     private lateinit var locationClient: FusedLocationProviderClient
 
@@ -828,9 +833,9 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             ) {
                                 Text(
                                     text = windConditions?.let {
-                                        "Wind: %.1f m/s from %.0f°".format(
+                                        "Wind: %.1f m/s from %s".format(
                                             it.speedMps,
-                                            it.directionDeg
+                                            compassDirection(it.directionDeg)
                                         )
                                     } ?: "Wind: $windStatus",
                                     color = if (windConditions == null) Color.Gray else Color.LightGray,
@@ -1280,6 +1285,11 @@ private fun fetchWindConditions(latitude: Double, longitude: Double): WindCondit
     } finally {
         connection.disconnect()
     }
+}
+
+private fun compassDirection(directionDeg: Double): String {
+    val index = ((directionDeg.mod(360.0) / 22.5) + 0.5).toInt() % compassDirections.size
+    return compassDirections[index]
 }
 
 private fun estimateRouteGrade(
