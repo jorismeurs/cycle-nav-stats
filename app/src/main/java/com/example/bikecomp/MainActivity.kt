@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -56,6 +57,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -85,6 +88,11 @@ import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.PI
 
 class MainActivity : ComponentActivity() {
     private lateinit var locationClient: FusedLocationProviderClient
@@ -227,6 +235,13 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var lastFixTimeMs by remember { mutableStateOf<Long?>(null) }
     var estimatedWatts by remember { mutableStateOf(0) }
     var bearingDeg by remember { mutableFloatStateOf(0f) }
+    var smoothedSpeedKmh by remember { mutableStateOf(0.0) }
+    var previousSmoothedSpeedKmh by remember { mutableStateOf<Double?>(null) }
+    var previousSpeedUpdateTimeMs by remember { mutableStateOf<Long?>(null) }
+    var windSpeedMps by remember { mutableStateOf(0.0) }
+    var windDirectionDeg by remember { mutableStateOf(0.0) }
+    var windSpeedText by remember { mutableStateOf("0") }
+    var windDirectionText by remember { mutableStateOf("0") }
 
     var heartRateBpm by remember { mutableStateOf(0) }
     var hrState by remember { mutableStateOf(HrConnectionState.DISCONNECTED) }
@@ -250,6 +265,9 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         distanceKm = 0.0
         movingSeconds = 0L
         estimatedWatts = 0
+        smoothedSpeedKmh = 0.0
+        previousSmoothedSpeedKmh = null
+        previousSpeedUpdateTimeMs = null
         rideStartTimeMs = null
         lastFixTimeMs = null
         lastLocation = null
@@ -434,6 +452,34 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             val currentSpeedKmh = loc.speed * 3.6
             speedKmh = currentSpeedKmh
 
+            val nowMs = System.currentTimeMillis()
+            val previousUpdateMs = previousSpeedUpdateTimeMs
+            val deltaSpeedMs = if (previousUpdateMs == null) {
+                0.0
+            } else {
+                ((nowMs - previousUpdateMs).coerceIn(100L, 5000L) / 1000.0)
+            }
+            val speedFilterTauSeconds = 1.5
+            val smoothingAlpha = if (deltaSpeedMs > 0.0) {
+                (deltaSpeedMs / (speedFilterTauSeconds + deltaSpeedMs)).coerceIn(0.05, 1.0)
+            } else {
+                1.0
+            }
+            smoothedSpeedKmh = if (previousSmoothedSpeedKmh == null) {
+                currentSpeedKmh
+            } else {
+                previousSmoothedSpeedKmh!! +
+                    smoothingAlpha * (currentSpeedKmh - previousSmoothedSpeedKmh!!)
+            }
+
+            val accelerationMps2 = if (previousSmoothedSpeedKmh == null || deltaSpeedMs <= 0.0) {
+                0.0
+            } else {
+                ((smoothedSpeedKmh - previousSmoothedSpeedKmh!!) / 3.6) / deltaSpeedMs
+            }
+            previousSmoothedSpeedKmh = smoothedSpeedKmh
+            previousSpeedUpdateTimeMs = nowMs
+
             if (loc.hasBearing() && loc.speed > 1.4f) {
                 bearingDeg = loc.bearing
             }
@@ -445,12 +491,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             }
             lastLocation = loc
 
-            val nowMs = System.currentTimeMillis()
             if (rideStartTimeMs == null) rideStartTimeMs = nowMs
 
             lastFixTimeMs?.let { prevMs ->
                 val deltaMs = (nowMs - prevMs).coerceIn(0L, 5000L)
-                if (currentSpeedKmh >= 8.0) {
+                if (smoothedSpeedKmh >= 8.0) {
                     movingSeconds += deltaMs / 1000L
                 }
             }
@@ -472,21 +517,16 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                 closestIndex = bestIdx
             }
 
-            var grade = 0.0
-            if (trackPoints.size >= 2) {
-                val nextIdx = (closestIndex + 3).coerceAtMost(trackPoints.lastIndex)
-                val prevIdx = (closestIndex - 3).coerceAtLeast(0)
-                if (nextIdx > prevIdx) {
-                    val dEle = trackPoints[nextIdx].elevationM - trackPoints[prevIdx].elevationM
-                    val dDist = max(
-                        1.0,
-                        trackPoints[nextIdx].distanceFromStartM - trackPoints[prevIdx].distanceFromStartM
-                    )
-                    grade = dEle / dDist
-                }
-            }
-            estimatedWatts = if (currentSpeedKmh >= 8.0) {
-                estimatePowerWatts(currentSpeedKmh, grade)
+            val grade = estimateRouteGrade(trackPoints, closestIndex)
+            estimatedWatts = if (smoothedSpeedKmh >= 1.0) {
+                estimatePowerWatts(
+                    speedKmh = smoothedSpeedKmh,
+                    grade = grade,
+                    accelerationMps2 = accelerationMps2,
+                    windSpeedMps = windSpeedMps,
+                    windDirectionDeg = windDirectionDeg,
+                    riderBearingDeg = bearingDeg.toDouble()
+                )
             } else {
                 0
             }
@@ -494,7 +534,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             val elapsedSec = ((nowMs - (rideStartTimeMs ?: nowMs)) / 1000L).coerceAtLeast(0L)
             val sample = TelemetrySample(
                 elapsedSeconds = elapsedSec,
-                speedKmh = currentSpeedKmh.toFloat(),
+                speedKmh = smoothedSpeedKmh.toFloat(),
                 distanceKm = distanceKm.toFloat(),
                 movingSeconds = movingSeconds,
                 watts = estimatedWatts,
@@ -739,6 +779,34 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                     Modifier.weight(1f)
                                 )
                                 StatCard("POWER", "$estimatedWatts", "W est.", Modifier.weight(1f))
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = windSpeedText,
+                                    onValueChange = { value ->
+                                        windSpeedText = value
+                                        windSpeedMps = value.toDoubleOrNull()?.coerceIn(0.0, 50.0) ?: 0.0
+                                    },
+                                    label = { Text("Wind speed (m/s)") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true
+                                )
+                                OutlinedTextField(
+                                    value = windDirectionText,
+                                    onValueChange = { value ->
+                                        windDirectionText = value
+                                        windDirectionDeg =
+                                            value.toDoubleOrNull()?.coerceIn(0.0, 360.0) ?: 0.0
+                                    },
+                                    label = { Text("Wind from (degrees)") },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true
+                                )
                             }
                         }
 
@@ -1157,22 +1225,74 @@ private fun formatDuration(totalSeconds: Long): String {
     }
 }
 
+private fun estimateRouteGrade(
+    trackPoints: List<TrackPoint>,
+    closestIndex: Int,
+    halfWindowM: Double = 25.0
+): Double {
+    if (trackPoints.size < 2) return 0.0
+
+    val safeIndex = closestIndex.coerceIn(0, trackPoints.lastIndex)
+    val centerDistanceM = trackPoints[safeIndex].distanceFromStartM
+    val startDistanceM = centerDistanceM - halfWindowM
+    val endDistanceM = centerDistanceM + halfWindowM
+
+    var startIndex = safeIndex
+    while (startIndex > 0 &&
+        trackPoints[startIndex].distanceFromStartM > startDistanceM
+    ) {
+        startIndex--
+    }
+
+    var endIndex = safeIndex
+    while (endIndex < trackPoints.lastIndex &&
+        trackPoints[endIndex].distanceFromStartM < endDistanceM
+    ) {
+        endIndex++
+    }
+
+    val distanceDeltaM =
+        trackPoints[endIndex].distanceFromStartM -
+            trackPoints[startIndex].distanceFromStartM
+    if (distanceDeltaM < 10.0) return 0.0
+
+    val elevationDeltaM =
+        trackPoints[endIndex].elevationM -
+            trackPoints[startIndex].elevationM
+    return (elevationDeltaM / distanceDeltaM).coerceIn(-0.25, 0.25)
+}
+
 private fun estimatePowerWatts(
     speedKmh: Double,
     grade: Double = 0.0,
     totalMassKg: Double = 70.0,
     cda: Double = 0.40,
-    crr: Double = 0.005
+    crr: Double = 0.005,
+    drivetrainEfficiency: Double = 0.97,
+    accelerationMps2: Double = 0.0,
+    windSpeedMps: Double = 0.0,
+    windDirectionDeg: Double = 0.0,
+    riderBearingDeg: Double = 0.0
 ): Int {
     if (speedKmh < 1.0) return 0
     val v = speedKmh / 3.6
     val g = 9.80665
     val rho = 1.225
+    val theta = atan(grade.coerceIn(-0.25, 0.25))
 
-    val pRolling = crr * totalMassKg * g * v
-    val pAero = 0.5 * rho * cda * v.pow(3)
-    val pGravity = totalMassKg * g * grade.coerceIn(-0.15, 0.25) * v
+    val windFromRad = windDirectionDeg * PI / 180.0
+    val headingRad = riderBearingDeg * PI / 180.0
+    val headwindMps = windSpeedMps * cos(windFromRad - headingRad)
+    val crosswindMps = windSpeedMps * sin(windFromRad - headingRad)
+    val relativeAirSpeedMps = hypot(v + headwindMps, crosswindMps)
 
-    val totalWatts = max(0.0, (pRolling + pAero + pGravity) / 0.97)
+    val pRolling = crr * totalMassKg * g * cos(theta) * v
+    val pAero = 0.5 * rho * cda * relativeAirSpeedMps.pow(2) * v
+    val pGravity = totalMassKg * g * sin(theta) * v
+    val pAcceleration = totalMassKg * accelerationMps2.coerceIn(-3.0, 3.0) * v
+
+    val efficiency = drivetrainEfficiency.coerceIn(0.50, 1.0)
+    val totalWatts =
+        max(0.0, (pRolling + pAero + pGravity + pAcceleration) / efficiency)
     return totalWatts.toInt()
 }
