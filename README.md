@@ -9,16 +9,15 @@ The app keeps the screen on, shows a dark interface, and uses a two-page swipeab
 
 ## Features
 
-- Load GPX track points from device storage using the Android file picker.
-- Automatically fit a loaded GPX route into the map when it has enough geographic span.
-- Display route start and finish markers.
-- Render a dark backing route line with route segments colored by estimated grade.
-- Follow the rider location with a yellow location overlay.
-- Automatically switch to course-up when speed reaches 8 km/h and recenter while auto-follow is enabled.
-- Manually disable auto-follow by moving or zooming the map and return with **Recenter**.
-- Switch to north-up below 8 km/h or when auto-follow is disabled.
-- Show GPS coordinates, GPX track-point count, and heart-rate connection status on the map.
-- Track speed, accumulated distance, moving time, estimated power, and heart rate.
+- Load a GPX route from the device and automatically fit it to the map.
+- Follow the current GPS position on the map.
+- Use course-up or north-up map orientation.
+- View route progress and elevation along the loaded GPX track.
+- Start with a default map position and automatically center loaded routes.
+- Color route segments by estimated grade.
+- Track speed, distance, moving time, and estimated power.
+- Automatically import current wind speed and direction for the GPS location.
+- Pair a Bluetooth LE heart-rate monitor and display live heart rate.
 - View an elevation profile with current elevation and remaining route distance.
 - Swipe between the ride dashboard and live speed, heart-rate, moving-time, and power graphs.
 - Reset all ride totals and telemetry history with **Reset Ride**.
