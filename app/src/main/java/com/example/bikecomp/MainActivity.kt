@@ -734,40 +734,6 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                         .background(Color(0xCC121212))
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    val gpsText = if (currentLocation == null) {
-                                        if (hasPermission) "GPS: waiting..." else "GPS: no permission"
-                                    } else {
-                                        "GPS: %.4f, %.4f".format(
-                                            currentLocation!!.latitude,
-                                            currentLocation!!.longitude
-                                        )
-                                    }
-                                    Text(
-                                        text = gpsText,
-                                        color = if (currentLocation == null) Color(0xFFFFCA28) else Color(0xFF66BB6A),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xCC121212))
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "GPX: ${trackPoints.size} pts",
-                                        color = if (trackPoints.isEmpty()) Color.Gray else Color(0xFF4FC3F7),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xCC121212))
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
                                     val hrBadgeText = when (hrState) {
                                         HrConnectionState.DISCONNECTED -> "HR: off"
                                         HrConnectionState.SCANNING -> "HR: scanning..."
