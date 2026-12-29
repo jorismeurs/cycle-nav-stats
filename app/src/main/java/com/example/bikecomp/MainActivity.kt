@@ -88,6 +88,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.example.bikecomp.ui.theme.BikeCompTheme
 import com.example.bikecomp.ui.theme.DuraAmber
+import com.example.bikecomp.ui.theme.DuraBorder
 import com.example.bikecomp.ui.theme.DuraBlack
 import com.example.bikecomp.ui.theme.DuraBlue
 import com.example.bikecomp.ui.theme.DuraCharcoal
