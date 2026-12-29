@@ -29,10 +29,13 @@ The first page contains:
 
 - **Speed** in km/h
 - **Distance** accumulated from accepted GPS position updates
+- **Average speed** calculated from accumulated distance and moving time
+- **Average wattage** calculated from the retained estimated-power samples
 - **Moving time** accumulated while speed is at least 8 km/h
 - **Estimated power** in watts
 - **Heart rate** in beats per minute from a paired BLE monitor
 - **Elevation** and remaining route distance
+- **Distance completion** as a percentage of the loaded GPX route
 
 The status badges report:
 
