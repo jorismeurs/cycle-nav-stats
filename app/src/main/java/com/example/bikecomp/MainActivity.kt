@@ -664,7 +664,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .height(200.dp)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(DuraCharcoal)
