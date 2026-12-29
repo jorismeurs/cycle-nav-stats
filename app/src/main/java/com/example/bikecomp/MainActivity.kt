@@ -664,7 +664,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .height(200.dp)
+                                .weight(1f)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(DuraCharcoal)
@@ -815,10 +815,19 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             }
                             DashboardDivider()
                             DashboardStatRow(
-                                left = { StatCard("DISTANCE", "%.2f".format(distanceKm), "km", it) },
+                                rowHeight = 76.dp,
+                                left = {
+                                    StatCard(
+                                        "DISTANCE", "%.2f".format(distanceKm), "km", it,
+                                        cardHeight = 76.dp
+                                    )
+                                },
                                 right = {
                                     val elevation = trackPoints.getOrNull(closestIndex)?.elevationM
-                                    StatCard("ELEVATION", elevation?.toInt()?.toString() ?: "--", "m", it)
+                                    StatCard(
+                                        "ELEVATION", elevation?.toInt()?.toString() ?: "--", "m", it,
+                                        cardHeight = 76.dp
+                                    )
                                 }
                             )
                             DashboardDivider()
@@ -1051,6 +1060,7 @@ private fun DashboardDivider() {
 
 @Composable
 private fun DashboardStatRow(
+    rowHeight: androidx.compose.ui.unit.Dp = 58.dp,
     left: @Composable (Modifier) -> Unit,
     right: @Composable (Modifier) -> Unit
 ) {
@@ -1059,7 +1069,12 @@ private fun DashboardStatRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         left(Modifier.weight(1f))
-        Box(Modifier.width(1.dp).height(48.dp).background(DuraBorder))
+        Box(
+            Modifier
+                .width(1.dp)
+                .height(rowHeight - 10.dp)
+                .background(DuraBorder)
+        )
         right(Modifier.weight(1f))
     }
 }
@@ -1183,11 +1198,12 @@ fun StatCard(
     unit: String,
     modifier: Modifier = Modifier,
     valueFontSize: androidx.compose.ui.unit.TextUnit = 26.sp,
-    meterColors: List<Color> = emptyList()
+    meterColors: List<Color> = emptyList(),
+    cardHeight: androidx.compose.ui.unit.Dp = if (meterColors.isEmpty()) 58.dp else 68.dp
 ) {
     Column(
         modifier = modifier
-            .height(if (meterColors.isEmpty()) 58.dp else 68.dp)
+            .height(cardHeight)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
