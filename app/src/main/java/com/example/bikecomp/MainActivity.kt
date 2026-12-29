@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class TelemetrySample(
+internal data class TelemetrySample(
     val elapsedSeconds: Long,
     val speedKmh: Float,
     val distanceKm: Float,
@@ -267,6 +267,9 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var hrDeviceName by remember { mutableStateOf<String?>(null) }
 
     var telemetryHistory by remember { mutableStateOf<List<TelemetrySample>>(emptyList()) }
+    val averageSpeedKmh = averageSpeedKmh(distanceKm, movingSeconds)
+    val averageWatts = averageWatts(telemetryHistory)
+    val completionPercent = routeCompletionPercent(trackPoints, closestIndex)
 
     val defaultCenter = remember { GeoPoint(51.892, 5.898) }
     var currentLocation by remember { mutableStateOf<GeoPoint?>(null) }
@@ -290,6 +293,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         rideStartTimeMs = null
         lastFixTimeMs = null
         lastLocation = null
+        closestIndex = 0
         telemetryHistory = emptyList()
     }
 
@@ -802,6 +806,41 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                StatCard(
+                                    "AVERAGE SPEED",
+                                    "%.1f".format(averageSpeedKmh),
+                                    "km/h",
+                                    Modifier.weight(1f),
+                                    valueFontSize = 20.sp
+                                )
+                                StatCard(
+                                    "AVERAGE WATTAGE",
+                                    "$averageWatts",
+                                    "W",
+                                    Modifier.weight(1f),
+                                    valueFontSize = 20.sp
+                                )
+                                StatCard(
+                                    "MOVING TIME",
+                                    formatDuration(movingSeconds),
+                                    "",
+                                    Modifier.weight(1f),
+                                    valueFontSize = 20.sp
+                                )
+                                if (completionPercent != null) {
+                                    StatCard(
+                                        "DISTANCE COMPLETION",
+                                        "%.0f%%".format(completionPercent),
+                                        "",
+                                        Modifier.weight(1f),
+                                        valueFontSize = 20.sp
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
                                     text = windConditions?.let {
                                         "Wind: %.1f m/s from %s".format(
@@ -1096,7 +1135,13 @@ fun LiveGraphCard(
 }
 
 @Composable
-fun StatCard(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
+fun StatCard(
+    label: String,
+    value: String,
+    unit: String,
+    modifier: Modifier = Modifier,
+    valueFontSize: androidx.compose.ui.unit.TextUnit = 26.sp
+) {
     Column(
         modifier = modifier
             .height(72.dp)
@@ -1111,7 +1156,7 @@ fun StatCard(label: String, value: String, unit: String, modifier: Modifier = Mo
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(value, fontSize = 26.sp, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(value, fontSize = valueFontSize, color = Color.White, fontWeight = FontWeight.Bold)
             Text(
                 unit,
                 fontSize = 11.sp,
@@ -1200,6 +1245,25 @@ private fun interpolatedGradeColor(grade: Double): Int {
         }
     }
     return gradeStops.last().color
+}
+
+internal fun averageSpeedKmh(distanceKm: Double, movingSeconds: Long): Double {
+    if (distanceKm <= 0.0 || movingSeconds <= 0L) return 0.0
+    return distanceKm * 3600.0 / movingSeconds.toDouble()
+}
+
+internal fun averageWatts(samples: List<TelemetrySample>): Int {
+    if (samples.isEmpty()) return 0
+    return samples.sumOf { it.watts } / samples.size
+}
+
+internal fun routeCompletionPercent(points: List<TrackPoint>, closestIndex: Int): Double? {
+    if (points.size < 2) return null
+    val totalMeters = points.last().distanceFromStartM
+    if (totalMeters <= 0.0) return null
+    val safeIndex = closestIndex.coerceIn(0, points.lastIndex)
+    val completedMeters = points[safeIndex].distanceFromStartM
+    return ((completedMeters / totalMeters) * 100.0).coerceIn(0.0, 100.0)
 }
 
 private fun formatDuration(totalSeconds: Long): String {
