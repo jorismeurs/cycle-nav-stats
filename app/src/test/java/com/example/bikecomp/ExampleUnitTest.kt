@@ -38,12 +38,9 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun averageWattsUsesTelemetrySamples() {
-        val samples = listOf(
-            TelemetrySample(1L, 20f, 0f, 1L, 100, 80),
-            TelemetrySample(2L, 20f, 0f, 2L, 200, 80)
-        )
-        assertEquals(150, averageWatts(samples))
+    fun averageWattsUsesRideWideTotals() {
+        assertEquals(150, averageWatts(300L, 2L))
+        assertEquals(0, averageWatts(0L, 0L))
     }
 
     @Test

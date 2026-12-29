@@ -26,7 +26,7 @@ The first page contains:
 - **Speed** in km/h
 - **Distance** accumulated from accepted GPS position updates
 - **Average speed** calculated from accumulated distance and moving time
-- **Average wattage** calculated from the retained estimated-power samples
+- **Average wattage** calculated from all estimated-power samples since the ride was reset
 - **Moving time** accumulated while speed is at least 8 km/h
 - **Estimated power** in watts
 - **Heart rate** in beats per minute from a paired BLE monitor
@@ -63,7 +63,7 @@ On Android 12 and newer, BikeComp requests `BLUETOOTH_SCAN` and `BLUETOOTH_CONNE
 
 BikeComp requests fine and coarse location permissions and uses Android's Fused Location Provider for high-accuracy current and last-known positions. GPS bearing is used for course-up navigation when the rider is moving at least 8 km/h.
 
-Accumulated distance is updated from the previous GPS position only while the reported speed is above 0.5 m/s. Moving time is accumulated from location update intervals while speed is at least 8 km/h. Both totals continue until **Reset Ride** is pressed or the app is restarted.
+Accumulated distance is updated from the previous GPS position only while the reported speed is above 0.5 m/s. Moving time is accumulated from location update intervals while speed is at least 8 km/h. Ride totals, including average power's accumulated sample sum and count, continue until **Reset Ride** is pressed or the app is restarted.
 
 When route and GPS data are available, estimated power is calculated from speed and route grade using:
 

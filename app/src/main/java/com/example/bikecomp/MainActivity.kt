@@ -273,6 +273,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var rideStartTimeMs by remember { mutableStateOf<Long?>(null) }
     var lastFixTimeMs by remember { mutableStateOf<Long?>(null) }
     var estimatedWatts by remember { mutableStateOf(0) }
+    var totalEstimatedWatts by remember { mutableLongStateOf(0L) }
+    var powerSampleCount by remember { mutableLongStateOf(0L) }
     var bearingDeg by remember { mutableFloatStateOf(0f) }
     var smoothedSpeedKmh by remember { mutableStateOf(0.0) }
     var previousSmoothedSpeedKmh by remember { mutableStateOf<Double?>(null) }
@@ -294,7 +296,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var hasPermission by remember { mutableStateOf(false) }
 
     val averageSpeedKmh = averageSpeedKmh(distanceKm, movingSeconds)
-    val averageWatts = averageWatts(telemetryHistory)
+    val averageWatts = averageWatts(totalEstimatedWatts, powerSampleCount)
     val completionPercent = routeCompletionPercent(trackPoints, closestIndex)
 
     var autoFollow by remember { mutableStateOf(true) }
@@ -306,6 +308,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         distanceKm = 0.0
         movingSeconds = 0L
         estimatedWatts = 0
+        totalEstimatedWatts = 0L
+        powerSampleCount = 0L
         smoothedSpeedKmh = 0.0
         previousSmoothedSpeedKmh = null
         previousSpeedUpdateTimeMs = null
@@ -572,6 +576,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             } else {
                 0
             }
+            totalEstimatedWatts += estimatedWatts.toLong()
+            powerSampleCount++
 
             val elapsedSec = ((nowMs - (rideStartTimeMs ?: nowMs)) / 1000L).coerceAtLeast(0L)
             val sample = TelemetrySample(
@@ -1136,9 +1142,9 @@ internal fun averageSpeedKmh(distanceKm: Double, movingSeconds: Long): Double {
     return distanceKm * 3600.0 / movingSeconds.toDouble()
 }
 
-internal fun averageWatts(samples: List<TelemetrySample>): Int {
-    if (samples.isEmpty()) return 0
-    return samples.sumOf { it.watts } / samples.size
+internal fun averageWatts(totalWatts: Long, sampleCount: Long): Int {
+    if (sampleCount <= 0L) return 0
+    return (totalWatts / sampleCount).toInt()
 }
 
 internal fun routeCompletionPercent(points: List<TrackPoint>, closestIndex: Int): Double? {
