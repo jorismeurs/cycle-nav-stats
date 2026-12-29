@@ -940,11 +940,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             LiveGraphCard(
                                 label = "SPEED",
@@ -954,7 +954,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 lineColor = Color(0xFF29B6F6),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxSize()
+                                    .fillMaxWidth()
                             )
                             LiveGraphCard(
                                 label = "HEART RATE",
@@ -964,7 +964,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 lineColor = Color(0xFFFF5252),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxSize()
+                                    .fillMaxWidth()
                             )
                             LiveGraphCard(
                                 label = "POWER",
@@ -974,7 +974,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 lineColor = Color(0xFF66BB6A),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxSize()
+                                    .fillMaxWidth()
                             )
                         }
 
