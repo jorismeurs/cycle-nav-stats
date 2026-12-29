@@ -34,10 +34,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,6 +55,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -87,6 +86,16 @@ import org.osmdroid.views.overlay.Polyline
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import com.example.bikecomp.ui.theme.BikeCompTheme
+import com.example.bikecomp.ui.theme.DuraAmber
+import com.example.bikecomp.ui.theme.DuraBlack
+import com.example.bikecomp.ui.theme.DuraBlue
+import com.example.bikecomp.ui.theme.DuraCharcoal
+import com.example.bikecomp.ui.theme.DuraGreen
+import com.example.bikecomp.ui.theme.DuraOrange
+import com.example.bikecomp.ui.theme.DuraText
+import com.example.bikecomp.ui.theme.DuraTextMuted
+import com.example.bikecomp.ui.theme.DuraTextSecondary
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -110,6 +119,15 @@ private val windDirections = arrayOf(
     "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"
 )
 
+private val speedMeterColors = listOf(
+    Color(0xFF182CFF), Color(0xFF244CFF), Color(0xFF287CFF),
+    Color(0xFF24A9E8), Color(0xFF35B6C2), Color(0xFF535A60)
+)
+private val heartRateMeterColors = listOf(
+    Color(0xFF183DFF), Color(0xFF167EDB), Color(0xFF15A89C),
+    Color(0xFF34BB52), Color(0xFFE0C51B), Color(0xFFE87520), Color(0xFFE52E57)
+)
+
 internal fun windDirectionName(directionDeg: Double): String {
     val index = ((directionDeg.mod(360.0) + 11.25) / 22.5).toInt() % windDirections.size
     return windDirections[index]
@@ -129,7 +147,7 @@ class MainActivity : ComponentActivity() {
         locationClient = LocationServices.getFusedLocationProviderClient(this)
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            BikeCompTheme(darkTheme = true, dynamicColor = false) {
                 SimpleBikeScreen(locationClient = locationClient)
             }
         }
@@ -171,7 +189,7 @@ private class RiderLocationOverlay(
 ) : Overlay() {
     private val screenPoint = Point()
     private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.parseColor("#66FFEB3B")
+        color = android.graphics.Color.parseColor("#66FF5A36")
         style = Paint.Style.FILL
     }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -179,7 +197,7 @@ private class RiderLocationOverlay(
         style = Paint.Style.FILL
     }
     private val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.parseColor("#FFEB3B")
+        color = android.graphics.Color.parseColor("#FF5A36")
         style = Paint.Style.FILL
     }
 
@@ -627,7 +645,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF121212))
+            .background(DuraBlack)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -648,8 +666,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF1E1E1E))
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DuraCharcoal)
                         ) {
                             AndroidView(
                                 factory = { mapView },
@@ -745,8 +763,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xCC121212))
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(Color(0xCC0A0A0A))
                                         .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
                                     val hrBadgeText = when (hrState) {
@@ -760,7 +778,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                     }
                                     Text(
                                         text = hrBadgeText,
-                                        color = if (hrState == HrConnectionState.CONNECTED) Color(0xFFFF5252) else Color.LightGray,
+                                        color = if (hrState == HrConnectionState.CONNECTED) DuraOrange else DuraTextSecondary,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -770,7 +788,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             if (!autoFollow && currentLocation != null) {
                                 Button(
                                     onClick = { autoFollow = true },
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(10.dp)
@@ -780,66 +798,61 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             }
                         }
 
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                StatCard("SPEED", "%.1f".format(speedKmh), "km/h", Modifier.weight(1f))
-                                StatCard("DISTANCE", "%.2f".format(distanceKm), "km", Modifier.weight(1f))
+                                StatCard(
+                                    "SPEED", "%.1f".format(speedKmh), "km/h", Modifier.weight(1f),
+                                    meterColors = speedMeterColors
+                                )
+                                Box(Modifier.width(1.dp).height(54.dp).background(DuraBorder))
+                                StatCard(
+                                    "HEART RATE", if (heartRateBpm > 0) "$heartRateBpm" else "--", "bpm",
+                                    Modifier.weight(1f), meterColors = heartRateMeterColors
+                                )
                             }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                StatCard(
-                                    "HEART RATE",
-                                    if (heartRateBpm > 0) "$heartRateBpm" else "--",
-                                    "bpm",
-                                    Modifier.weight(1f)
-                                )
-                                StatCard("POWER", "$estimatedWatts", "W est.", Modifier.weight(1f))
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                StatCard(
-                                    "AVERAGE SPEED",
-                                    "%.1f".format(averageSpeedKmh),
-                                    "km/h",
-                                    Modifier.weight(1f),
-                                    valueFontSize = 20.sp
-                                )
-                                StatCard(
-                                    "AVERAGE WATTAGE",
-                                    "$averageWatts",
-                                    "W",
-                                    Modifier.weight(1f),
-                                    valueFontSize = 20.sp
-                                )
-                                StatCard(
-                                    "MOVING TIME",
-                                    formatDuration(movingSeconds),
-                                    "",
-                                    Modifier.weight(1f),
-                                    valueFontSize = 20.sp
-                                )
-                                if (completionPercent != null) {
+                            DashboardDivider()
+                            DashboardStatRow(
+                                left = { StatCard("DISTANCE", "%.2f".format(distanceKm), "km", it) },
+                                right = {
+                                    val elevation = trackPoints.getOrNull(closestIndex)?.elevationM
+                                    StatCard("ELEVATION", elevation?.toInt()?.toString() ?: "--", "m", it)
+                                }
+                            )
+                            DashboardDivider()
+                            DashboardStatRow(
+                                left = {
                                     StatCard(
-                                        "DISTANCE COMPLETION",
-                                        "%.0f%%".format(completionPercent),
-                                        "",
-                                        Modifier.weight(1f),
-                                        valueFontSize = 20.sp
+                                        "AVERAGE SPEED", "%.1f".format(averageSpeedKmh), "km/h", it,
+                                        valueFontSize = 22.sp
+                                    )
+                                },
+                                right = {
+                                    StatCard(
+                                        "EST. POWER", "$estimatedWatts", "W", it,
+                                        valueFontSize = 22.sp
                                     )
                                 }
-                            }
+                            )
+                            DashboardDivider()
+                            DashboardStatRow(
+                                left = {
+                                    StatCard(
+                                        "MOVING TIME", formatDuration(movingSeconds), "", it,
+                                        valueFontSize = 22.sp
+                                    )
+                                },
+                                right = {
+                                    StatCard(
+                                        "AVERAGE POWER", "$averageWatts", "W",
+                                        it, valueFontSize = 22.sp
+                                    )
+                                }
+                            )
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
@@ -849,24 +862,29 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                             windDirectionName(it.directionDeg)
                                         )
                                     } ?: "Wind: $windStatus",
-                                    color = if (windConditions == null) Color.Gray else Color.LightGray,
+                                    color = if (windConditions == null) DuraTextMuted else DuraTextSecondary,
                                     fontSize = 13.sp
                                 )
+                                completionPercent?.let {
+                                    Text(
+                                        "Route: %.0f%%".format(it),
+                                        color = DuraTextSecondary,
+                                        fontSize = 13.sp
+                                    )
+                                }
                             }
                         }
 
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(120.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF1E1E1E))
-                                .padding(12.dp)
+                                .height(104.dp)
+                                .padding(vertical = 8.dp)
                         ) {
                             if (trackPoints.size < 2) {
                                 Text(
                                     text = "Load a GPX file to see the elevation profile",
-                                    color = Color.Gray,
+                                    color = DuraTextMuted,
                                     fontSize = 13.sp,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
@@ -886,13 +904,13 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                         Text(
                                             "ELEVATION",
                                             fontSize = 11.sp,
-                                            color = Color.Gray,
+                                            color = DuraTextMuted,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                         Text(
                                             "${currentEle.toInt()} m  •  ${"%.1f".format(remainingKm)} km left",
                                             fontSize = 12.sp,
-                                            color = Color.LightGray
+                                            color = DuraTextSecondary
                                         )
                                     }
                                     Spacer(Modifier.height(4.dp))
@@ -913,14 +931,14 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         ) {
                             Button(
                                 onClick = { gpxPicker.launch("*/*") },
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
                             }
                             OutlinedButton(
                                 onClick = toggleHrConnection,
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
                                     when (hrState) {
@@ -951,7 +969,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 value = "%.1f".format(speedKmh),
                                 unit = "km/h",
                                 values = telemetryHistory.map { it.speedKmh },
-                                lineColor = Color(0xFF29B6F6),
+                                lineColor = DuraBlue,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
@@ -961,7 +979,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 value = if (heartRateBpm > 0) "$heartRateBpm" else "--",
                                 unit = "bpm",
                                 values = telemetryHistory.map { it.heartRateBpm.toFloat() },
-                                lineColor = Color(0xFFFF5252),
+                                lineColor = DuraOrange,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
@@ -971,7 +989,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 value = "$estimatedWatts",
                                 unit = "W est.",
                                 values = telemetryHistory.map { it.watts.toFloat() },
-                                lineColor = Color(0xFF66BB6A),
+                                lineColor = DuraGreen,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxWidth()
@@ -986,11 +1004,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             Text(
                                 text = "Dist: ${"%.2f".format(distanceKm)} km  •  Move: ${formatDuration(movingSeconds)}",
                                 fontSize = 12.sp,
-                                color = Color.LightGray
+                                color = DuraTextSecondary
                             )
                             OutlinedButton(
                                 onClick = resetRide,
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text("Reset Ride")
                             }
@@ -1014,10 +1032,35 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         .padding(horizontal = 4.dp)
                         .size(if (isSelected) 8.dp else 6.dp)
                         .clip(CircleShape)
-                        .background(if (isSelected) Color.White else Color.Gray.copy(alpha = 0.5f))
+                        .background(if (isSelected) DuraOrange else DuraTextMuted.copy(alpha = 0.5f))
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DashboardDivider() {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(DuraBorder.copy(alpha = 0.75f))
+    )
+}
+
+@Composable
+private fun DashboardStatRow(
+    left: @Composable (Modifier) -> Unit,
+    right: @Composable (Modifier) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        left(Modifier.weight(1f))
+        Box(Modifier.width(1.dp).height(48.dp).background(DuraBorder))
+        right(Modifier.weight(1f))
     }
 }
 
@@ -1032,21 +1075,19 @@ fun LiveGraphCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF1E1E1E))
-            .padding(14.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(label, fontSize = 12.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+        Text(label, fontSize = 12.sp, color = DuraTextMuted, fontWeight = FontWeight.SemiBold)
         Row(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(value, fontSize = 26.sp, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(value, fontSize = 26.sp, color = DuraText, fontWeight = FontWeight.Bold)
             Text(
                 unit,
                 fontSize = 12.sp,
-                color = Color.LightGray,
+                color = DuraTextSecondary,
                 modifier = Modifier.padding(bottom = 3.dp)
             )
         }
@@ -1066,7 +1107,7 @@ fun LiveGraphCard(
                 Text(
                     text = "Waiting for data...",
                     fontSize = 12.sp,
-                    color = Color.Gray,
+                    color = DuraTextMuted,
                     modifier = Modifier.align(Alignment.Center)
                 )
             } else {
@@ -1081,17 +1122,17 @@ fun LiveGraphCard(
                         Text(
                             text = "%.1f".format(effectiveMax),
                             fontSize = 10.sp,
-                            color = Color.Gray
+                            color = DuraTextMuted
                         )
                         Text(
                             text = "%.1f".format(effectiveMid),
                             fontSize = 10.sp,
-                            color = Color.Gray
+                            color = DuraTextMuted
                         )
                         Text(
                             text = "%.1f".format(minVal),
                             fontSize = 10.sp,
-                            color = Color.Gray
+                            color = DuraTextMuted
                         )
                     }
                 }
@@ -1124,7 +1165,7 @@ fun LiveGraphCard(
                         val lastX = w
                         val lastY = h - ((values.last() - minVal) / span) * h
                         drawCircle(
-                            color = Color.White,
+                            color = DuraText,
                             radius = 6f,
                             center = Offset(lastX, lastY)
                         )
@@ -1141,29 +1182,59 @@ fun StatCard(
     value: String,
     unit: String,
     modifier: Modifier = Modifier,
-    valueFontSize: androidx.compose.ui.unit.TextUnit = 26.sp
+    valueFontSize: androidx.compose.ui.unit.TextUnit = 26.sp,
+    meterColors: List<Color> = emptyList()
 ) {
     Column(
         modifier = modifier
-            .height(72.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF1E1E1E))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .height(if (meterColors.isEmpty()) 58.dp else 68.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(label, fontSize = 11.sp, color = Color.Gray, fontWeight = FontWeight.SemiBold)
+        Text(
+            label,
+            fontSize = 10.sp,
+            color = DuraTextSecondary,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.6.sp
+        )
         Row(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(value, fontSize = valueFontSize, color = Color.White, fontWeight = FontWeight.Bold)
+            Text(
+                value,
+                fontSize = valueFontSize,
+                color = DuraText,
+                fontWeight = FontWeight.Bold,
+                fontStyle = FontStyle.Italic,
+                lineHeight = valueFontSize
+            )
             Text(
                 unit,
                 fontSize = 11.sp,
-                color = Color.LightGray,
+                color = DuraTextSecondary,
                 modifier = Modifier.padding(bottom = 3.dp)
             )
+        }
+        if (meterColors.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                meterColors.forEach { color ->
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(color)
+                    )
+                }
+            }
         }
     }
 }
@@ -1199,7 +1270,7 @@ fun ElevationChart(
 
             drawPath(
                 path = linePath,
-                color = Color(0xFF4FC3F7),
+                color = DuraBlue,
                 style = Stroke(width = 4f, cap = StrokeCap.Round)
             )
 
@@ -1207,7 +1278,7 @@ fun ElevationChart(
             val markerX = ((activePt.distanceFromStartM / totalDist) * w).toFloat()
             val markerY = (h - ((activePt.elevationM - minEle) / eleSpan) * h).toFloat()
             drawCircle(
-                color = Color(0xFFFFEB3B),
+                color = DuraAmber,
                 radius = 7f,
                 center = Offset(markerX, markerY)
             )
@@ -1216,8 +1287,8 @@ fun ElevationChart(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("0 km", fontSize = 10.sp, color = Color.Gray)
-            Text("${"%.1f".format(totalDist / 1000.0)} km", fontSize = 10.sp, color = Color.Gray)
+            Text("0 km", fontSize = 10.sp, color = DuraTextMuted)
+            Text("${"%.1f".format(totalDist / 1000.0)} km", fontSize = 10.sp, color = DuraTextMuted)
         }
     }
 }
