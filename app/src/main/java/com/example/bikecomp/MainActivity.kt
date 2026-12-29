@@ -267,9 +267,6 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var hrDeviceName by remember { mutableStateOf<String?>(null) }
 
     var telemetryHistory by remember { mutableStateOf<List<TelemetrySample>>(emptyList()) }
-    val averageSpeedKmh = averageSpeedKmh(distanceKm, movingSeconds)
-    val averageWatts = averageWatts(telemetryHistory)
-    val completionPercent = routeCompletionPercent(trackPoints, closestIndex)
 
     val defaultCenter = remember { GeoPoint(51.892, 5.898) }
     var currentLocation by remember { mutableStateOf<GeoPoint?>(null) }
@@ -277,6 +274,10 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var trackPoints by remember { mutableStateOf<List<TrackPoint>>(emptyList()) }
     var closestIndex by remember { mutableStateOf(0) }
     var hasPermission by remember { mutableStateOf(false) }
+
+    val averageSpeedKmh = averageSpeedKmh(distanceKm, movingSeconds)
+    val averageWatts = averageWatts(telemetryHistory)
+    val completionPercent = routeCompletionPercent(trackPoints, closestIndex)
 
     var autoFollow by remember { mutableStateOf(true) }
     var courseUp by remember { mutableStateOf(true) }
