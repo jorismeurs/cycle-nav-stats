@@ -96,6 +96,7 @@ import com.example.bikecomp.ui.theme.DuraOrange
 import com.example.bikecomp.ui.theme.DuraText
 import com.example.bikecomp.ui.theme.DuraTextMuted
 import com.example.bikecomp.ui.theme.DuraTextSecondary
+import com.example.bikecomp.ui.theme.DuraBorder
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
