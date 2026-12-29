@@ -109,6 +109,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.PI
+import android.view.WindowManager
 
 private data class WindConditions(
     val speedMps: Double,
@@ -139,6 +140,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         Configuration.getInstance().apply {
             userAgentValue = "SimpleBike/1.0 (com.example.simplebike)"
