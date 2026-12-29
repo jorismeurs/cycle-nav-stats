@@ -926,23 +926,6 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                     .weight(1f)
                                     .fillMaxSize()
                             )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            LiveGraphCard(
-                                label = "MOVING TIME",
-                                value = formatDuration(movingSeconds),
-                                unit = "≥8 km/h",
-                                values = telemetryHistory.map { it.movingSeconds.toFloat() / 60f },
-                                lineColor = Color(0xFFFFCA28),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                            )
                             LiveGraphCard(
                                 label = "POWER",
                                 value = "$estimatedWatts",
