@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
@@ -276,6 +277,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var totalEstimatedWatts by remember { mutableLongStateOf(0L) }
     var powerSampleCount by remember { mutableLongStateOf(0L) }
     var bearingDeg by remember { mutableFloatStateOf(0f) }
+    var hasRidingDirection by remember { mutableStateOf(false) }
     var smoothedSpeedKmh by remember { mutableStateOf(0.0) }
     var previousSmoothedSpeedKmh by remember { mutableStateOf<Double?>(null) }
     var previousSpeedUpdateTimeMs by remember { mutableStateOf<Long?>(null) }
@@ -298,6 +300,10 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     val averageSpeedKmh = averageSpeedKmh(distanceKm, movingSeconds)
     val averageWatts = averageWatts(totalEstimatedWatts, powerSampleCount)
     val completionPercent = routeCompletionPercent(trackPoints, closestIndex)
+    val currentGradePercent = routeGradePercent(trackPoints, closestIndex)
+    val relativeWindDirectionDeg = windConditions?.takeIf { hasRidingDirection }?.let {
+        relativeWindDirection(it.directionDeg, bearingDeg.toDouble())
+    }
 
     var autoFollow by remember { mutableStateOf(true) }
     var courseUp by remember { mutableStateOf(true) }
@@ -528,6 +534,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
 
             if (loc.hasBearing() && loc.speed > 1.4f) {
                 bearingDeg = loc.bearing
+                hasRidingDirection = true
             }
 
             lastLocation?.let { prev ->
@@ -859,6 +866,18 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                     )
                                 }
                             )
+                            DashboardDivider()
+                            DashboardStatRow(
+                                left = {
+                                    StatCard(
+                                        "GRADIENT (LAST 10 M)", currentGradePercent?.let { "%.1f".format(it) } ?: "--",
+                                        "%", it, valueFontSize = 22.sp
+                                    )
+                                },
+                                right = {
+                                    WindDirectionCard(relativeDirectionDeg = relativeWindDirectionDeg, modifier = it)
+                                }
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1058,6 +1077,67 @@ fun StatCard(
 }
 
 @Composable
+private fun WindDirectionCard(relativeDirectionDeg: Double?, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .height(58.dp)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            "WIND DIRECTION",
+            fontSize = 10.sp,
+            color = DuraTextSecondary,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.6.sp
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (relativeDirectionDeg != null) {
+                WindDirectionArrow(relativeDirectionDeg)
+                Text(
+                    when {
+                        relativeDirectionDeg < 22.5 || relativeDirectionDeg >= 337.5 -> "HEAD"
+                        relativeDirectionDeg in 157.5..202.5 -> "TAIL"
+                        else -> "CROSS"
+                    },
+                    fontSize = 18.sp,
+                    color = DuraText,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 6.dp)
+                )
+            } else {
+                Text("--", fontSize = 22.sp, color = DuraTextMuted, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WindDirectionArrow(relativeDirectionDeg: Double) {
+    Canvas(modifier = Modifier.size(24.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val arrowColor = DuraOrange
+        rotate(relativeDirectionDeg.toFloat(), center) {
+            drawLine(
+                color = arrowColor,
+                start = Offset(center.x, size.height * 0.82f),
+                end = Offset(center.x, size.height * 0.18f),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            val head = Path().apply {
+                moveTo(center.x, size.height * 0.08f)
+                lineTo(size.width * 0.22f, size.height * 0.38f)
+                lineTo(center.x, size.height * 0.29f)
+                lineTo(size.width * 0.78f, size.height * 0.38f)
+                close()
+            }
+            drawPath(head, arrowColor)
+        }
+    }
+}
+
+@Composable
 fun ElevationChart(
     points: List<TrackPoint>,
     currentIndex: Int,
@@ -1155,6 +1235,39 @@ internal fun routeCompletionPercent(points: List<TrackPoint>, closestIndex: Int)
     val completedMeters = points[safeIndex].distanceFromStartM
     return ((completedMeters / totalMeters) * 100.0).coerceIn(0.0, 100.0)
 }
+
+internal fun routeGradePercent(
+    points: List<TrackPoint>,
+    closestIndex: Int,
+    windowM: Double = 10.0
+): Double? {
+    if (points.size < 2 || !windowM.isFinite() || windowM <= 0.0) return null
+
+    val safeIndex = closestIndex.coerceIn(0, points.lastIndex)
+    val endDistanceM = points[safeIndex].distanceFromStartM
+    val startDistanceM = endDistanceM - windowM
+    if (startDistanceM < points.first().distanceFromStartM) return null
+
+    fun elevationAt(distanceM: Double): Double? {
+        for (index in 1..points.lastIndex) {
+            val before = points[index - 1]
+            val after = points[index]
+            if (distanceM > after.distanceFromStartM) continue
+            val span = after.distanceFromStartM - before.distanceFromStartM
+            if (span <= 0.0) continue
+            val fraction = ((distanceM - before.distanceFromStartM) / span).coerceIn(0.0, 1.0)
+            return before.elevationM + (after.elevationM - before.elevationM) * fraction
+        }
+        return points.last().elevationM.takeIf { distanceM <= points.last().distanceFromStartM }
+    }
+
+    val startElevationM = elevationAt(startDistanceM) ?: return null
+    val endElevationM = elevationAt(endDistanceM) ?: return null
+    return (endElevationM - startElevationM) / windowM * 100.0
+}
+
+internal fun relativeWindDirection(windDirectionDeg: Double, riderBearingDeg: Double): Double =
+    (windDirectionDeg - riderBearingDeg).mod(360.0)
 
 private fun formatDuration(totalSeconds: Long): String {
     val hours = totalSeconds / 3600

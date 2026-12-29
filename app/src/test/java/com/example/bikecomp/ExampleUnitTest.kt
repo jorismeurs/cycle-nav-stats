@@ -32,6 +32,25 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun relativeWindDirectionIsMeasuredFromRiderHeading() {
+        assertEquals(0.0, relativeWindDirection(90.0, 90.0), 0.001)
+        assertEquals(270.0, relativeWindDirection(0.0, 90.0), 0.001)
+        assertEquals(10.0, relativeWindDirection(5.0, 355.0), 0.001)
+    }
+
+    @Test
+    fun routeGradeUsesElevationChangeOverTrailingTenMeters() {
+        val points = listOf(
+            TrackPoint(GeoPoint(51.0, 5.0), 100.0, 0.0),
+            TrackPoint(GeoPoint(51.0, 5.001), 101.0, 5.0),
+            TrackPoint(GeoPoint(51.0, 5.002), 103.0, 15.0)
+        )
+
+        assertEquals(20.0, routeGradePercent(points, 2)!!, 0.001)
+        assertNull(routeGradePercent(points, 1))
+    }
+
+    @Test
     fun averageSpeedUsesMovingTime() {
         assertEquals(18.0, averageSpeedKmh(5.0, 1000L), 0.001)
         assertEquals(0.0, averageSpeedKmh(0.0, 0L), 0.001)
