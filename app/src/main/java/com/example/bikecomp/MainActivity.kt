@@ -29,9 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -269,7 +266,6 @@ private fun computeBoundingBox(points: List<TrackPoint>): BoundingBox? {
 fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val pagerState = rememberPagerState(pageCount = { 2 })
 
     var speedKmh by remember { mutableStateOf(0.0) }
     var distanceKm by remember { mutableStateOf(0.0) }
@@ -653,19 +649,12 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
+        Column(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
-        ) { page ->
-            when (page) {
-                0 -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                .fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -963,91 +952,6 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 )
                             }
                         }
-                    }
-                }
-
-                1 -> {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            LiveGraphCard(
-                                label = "SPEED",
-                                value = "%.1f".format(speedKmh),
-                                unit = "km/h",
-                                values = telemetryHistory.map { it.speedKmh },
-                                lineColor = DuraBlue,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                            )
-                            LiveGraphCard(
-                                label = "HEART RATE",
-                                value = if (heartRateBpm > 0) "$heartRateBpm" else "--",
-                                unit = "bpm",
-                                values = telemetryHistory.map { it.heartRateBpm.toFloat() },
-                                lineColor = DuraOrange,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                            )
-                            LiveGraphCard(
-                                label = "POWER",
-                                value = "$estimatedWatts",
-                                unit = "W est.",
-                                values = telemetryHistory.map { it.watts.toFloat() },
-                                lineColor = DuraGreen,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Dist: ${"%.2f".format(distanceKm)} km  •  Move: ${formatDuration(movingSeconds)}",
-                                fontSize = 12.sp,
-                                color = DuraTextSecondary
-                            )
-                            OutlinedButton(
-                                onClick = resetRide,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text("Reset Ride")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 2.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            repeat(pagerState.pageCount) { index ->
-                val isSelected = pagerState.currentPage == index
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 4.dp)
-                        .size(if (isSelected) 8.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(if (isSelected) DuraOrange else DuraTextMuted.copy(alpha = 0.5f))
-                )
-            }
         }
     }
 }
@@ -1080,118 +984,6 @@ private fun DashboardStatRow(
                 .background(DuraBorder)
         )
         right(Modifier.weight(1f))
-    }
-}
-
-@Composable
-fun LiveGraphCard(
-    label: String,
-    value: String,
-    unit: String,
-    values: List<Float>,
-    lineColor: Color,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(label, fontSize = 12.sp, color = DuraTextMuted, fontWeight = FontWeight.SemiBold)
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(value, fontSize = 26.sp, color = DuraText, fontWeight = FontWeight.Bold)
-            Text(
-                unit,
-                fontSize = 12.sp,
-                color = DuraTextSecondary,
-                modifier = Modifier.padding(bottom = 3.dp)
-            )
-        }
-
-        val minVal = values.minOrNull() ?: 0f
-        val maxVal = values.maxOrNull() ?: 0f
-        val span = (maxVal - minVal).coerceAtLeast(1f)
-        val effectiveMax = minVal + span
-        val effectiveMid = (minVal + effectiveMax) / 2f
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-        ) {
-            if (values.size < 2) {
-                Text(
-                    text = "Waiting for data...",
-                    fontSize = 12.sp,
-                    color = DuraTextMuted,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "%.1f".format(effectiveMax),
-                            fontSize = 10.sp,
-                            color = DuraTextMuted
-                        )
-                        Text(
-                            text = "%.1f".format(effectiveMid),
-                            fontSize = 10.sp,
-                            color = DuraTextMuted
-                        )
-                        Text(
-                            text = "%.1f".format(minVal),
-                            fontSize = 10.sp,
-                            color = DuraTextMuted
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Spacer(modifier = Modifier.width(34.dp))
-                    Canvas(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxSize()
-                    ) {
-                        val w = size.width
-                        val h = size.height
-                        if (w <= 0f || h <= 0f) return@Canvas
-
-                        val path = Path()
-                        values.forEachIndexed { idx, v ->
-                            val x = (idx.toFloat() / (values.lastIndex.coerceAtLeast(1))) * w
-                            val y = h - ((v - minVal) / span) * h
-                            if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                        }
-
-                        drawPath(
-                            path = path,
-                            color = lineColor,
-                            style = Stroke(width = 5f, cap = StrokeCap.Round)
-                        )
-
-                        val lastX = w
-                        val lastY = h - ((values.last() - minVal) / span) * h
-                        drawCircle(
-                            color = DuraText,
-                            radius = 6f,
-                            center = Offset(lastX, lastY)
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

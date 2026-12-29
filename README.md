@@ -2,10 +2,7 @@
 
 BikeComp 1.0 is a portrait-oriented Android cycling dashboard built with Jetpack Compose. It combines live GPS telemetry, CyclOSM/OpenStreetMap map data, GPX route visualization, elevation data, estimated power, and optional Bluetooth Low Energy heart-rate monitoring.
 
-The app keeps the screen on, shows a dark interface, and uses a two-page swipeable layout:
-
-1. A live route map and ride summary.
-2. Four live telemetry graphs.
+The app keeps the screen on and shows a dark, single-page ride dashboard with a live route map and ride summary.
 
 ## Features
 
@@ -19,7 +16,6 @@ The app keeps the screen on, shows a dark interface, and uses a two-page swipeab
 - Automatically import current wind speed and direction for the GPS location.
 - Pair a Bluetooth LE heart-rate monitor and display live heart rate.
 - View an elevation profile with current elevation and remaining route distance.
-- Swipe between the ride dashboard and live speed, heart-rate, moving-time, and power graphs.
 - Reset all ride totals and telemetry history with **Reset Ride**.
 - Keep the screen active throughout the ride.
 
@@ -43,13 +39,6 @@ The status badges report:
 - The number of parsed GPX track points
 - Heart-rate state: off, scanning, connecting, or connected
 
-The second page draws the latest telemetry values. BikeComp retains the latest 900 samples, displayed across four graph cards:
-
-- Speed
-- Heart rate
-- Moving time
-- Estimated power
-
 ## GPX support
 
 `GpxParser` reads GPX `<trkpt>` elements and extracts:
@@ -66,7 +55,7 @@ Route segments use a grade color scale from steep downhill green through blue/ne
 
 BikeComp connects to a Bluetooth Low Energy heart-rate monitor through the standard Heart Rate Service UUID. Use **Pair HR** to scan for a matching device. The button changes to **Scanning...**, **Connecting...**, or **HR: bpm** according to connection state; selecting it while connected or scanning disconnects and stops the operation.
 
-Heart-rate data is displayed on the dashboard and in the telemetry graph. The BLE parser supports both 8-bit and 16-bit heart-rate measurement formats.
+Heart-rate data is displayed on the dashboard. The BLE parser supports both 8-bit and 16-bit heart-rate measurement formats.
 
 On Android 12 and newer, BikeComp requests `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` at pairing time. On older Android versions, it starts BLE scanning without requesting those runtime permissions.
 
