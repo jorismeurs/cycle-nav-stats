@@ -29,8 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +51,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -89,9 +86,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.example.bikecomp.ui.theme.BikeCompTheme
-import com.example.bikecomp.ui.theme.DuraAmber
 import com.example.bikecomp.ui.theme.DuraBlack
-import com.example.bikecomp.ui.theme.DuraBlue
 import com.example.bikecomp.ui.theme.DuraCharcoal
 import com.example.bikecomp.ui.theme.DuraGreen
 import com.example.bikecomp.ui.theme.DuraOrange
@@ -680,12 +675,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         ) { page ->
             if (page == 0) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(4f)
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
                             .background(DuraCharcoal)
@@ -820,28 +814,87 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         }
                     }
 
-                    Row(
+                    Column(
                         modifier = Modifier
+                            .weight(3f)
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(DuraCharcoal)
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(vertical = 6.dp)
                     ) {
-                        StatCard("DISTANCE", "%.2f".format(distanceKm), "km", Modifier.weight(1f),
-                            valueFontSize = 24.sp)
-                        StatCard("GRADE", currentGradePercent?.let { "%.1f".format(it) } ?: "--",
-                            "%", Modifier.weight(1f), valueFontSize = 24.sp)
-                        StatCard("POWER", "$estimatedWatts", "W", Modifier.weight(1f),
-                            valueFontSize = 24.sp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("ELEVATION", fontSize = 11.sp, color = DuraTextMuted,
+                                fontWeight = FontWeight.SemiBold)
+                            if (elevation != null && remainingKm != null) {
+                                Text("${elevation.toInt()} m  •  ${"%.1f".format(remainingKm)} km left",
+                                    fontSize = 12.sp, color = DuraTextSecondary)
+                            }
+                        }
+                        if (trackPoints.size < 2) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("Load a GPX file to see the elevation profile",
+                                    color = DuraTextMuted, fontSize = 13.sp)
+                            }
+                        } else {
+                            ElevationChart(
+                                points = trackPoints,
+                                currentIndex = closestIndex,
+                                minEle = trackPoints.minOf { it.elevationM },
+                                maxEle = trackPoints.maxOf { it.elevationM },
+                                modifier = Modifier.weight(1f).fillMaxWidth()
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.weight(3f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DuraCharcoal)
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            StatCard("DISTANCE", "%.2f".format(distanceKm), "km", Modifier.weight(1f),
+                                valueFontSize = 24.sp)
+                            StatCard("GRADE", currentGradePercent?.let { "%.1f".format(it) } ?: "--",
+                                "%", Modifier.weight(1f), valueFontSize = 24.sp)
+                            StatCard("POWER", "$estimatedWatts", "W", Modifier.weight(1f),
+                                valueFontSize = 24.sp)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = { gpxPicker.launch("*/*") },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
+                            }
+                            OutlinedButton(onClick = toggleHrConnection, shape = RoundedCornerShape(8.dp)) {
+                                Text(
+                                    when (hrState) {
+                                        HrConnectionState.DISCONNECTED -> "Pair HR"
+                                        HrConnectionState.SCANNING -> "Scanning..."
+                                        HrConnectionState.CONNECTING -> "Connecting..."
+                                        HrConnectionState.CONNECTED -> "HR: $heartRateBpm"
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             } else {
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceEvenly
                 ) {
                     Text(
                         "RIDE DATA",
@@ -860,25 +913,21 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         StatCard("HEART RATE", if (heartRateBpm > 0) "$heartRateBpm" else "--",
                             "bpm", Modifier.weight(1f), meterColors = heartRateMeterColors)
                     }
-                    DashboardDivider()
                     DashboardStatRow(
                         rowHeight = 76.dp,
                         left = { StatCard("DISTANCE", "%.2f".format(distanceKm), "km", it, cardHeight = 76.dp) },
                         right = { StatCard("ELEVATION", elevation?.toInt()?.toString() ?: "--",
                             "m", it, cardHeight = 76.dp) }
                     )
-                    DashboardDivider()
                     DashboardStatRow(
                         left = { StatCard("AVERAGE SPEED", "%.1f".format(averageSpeedKmh), "km/h", it,
                             valueFontSize = 22.sp) },
                         right = { StatCard("EST. POWER", "$estimatedWatts", "W", it, valueFontSize = 22.sp) }
                     )
-                    DashboardDivider()
                     DashboardStatRow(
                         left = { StatCard("MOVING TIME", formatDuration(movingSeconds), "", it, valueFontSize = 22.sp) },
                         right = { StatCard("AVERAGE POWER", "$averageWatts", "W", it, valueFontSize = 22.sp) }
                     )
-                    DashboardDivider()
                     DashboardStatRow(
                         left = {
                             StatCard("GRADIENT (LAST 10 M)",
@@ -900,41 +949,6 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         )
                         completionPercent?.let {
                             Text("Route: %.0f%%".format(it), color = DuraTextSecondary, fontSize = 13.sp)
-                        }
-                    }
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(126.dp).padding(vertical = 8.dp)
-                    ) {
-                        if (trackPoints.size < 2) {
-                            Text(
-                                "Load a GPX file to see the elevation profile",
-                                color = DuraTextMuted,
-                                fontSize = 13.sp,
-                                modifier = Modifier.align(Alignment.Center)
-                            )
-                        } else {
-                            val currentEle = elevation ?: 0.0
-                            val minEle = trackPoints.minOf { it.elevationM }
-                            val maxEle = trackPoints.maxOf { it.elevationM }
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text("ELEVATION", fontSize = 11.sp, color = DuraTextMuted,
-                                        fontWeight = FontWeight.SemiBold)
-                                    Text("${currentEle.toInt()} m  •  ${"%.1f".format(remainingKm ?: 0.0)} km left",
-                                        fontSize = 12.sp, color = DuraTextSecondary)
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                ElevationChart(
-                                    points = trackPoints,
-                                    currentIndex = closestIndex,
-                                    minEle = minEle,
-                                    maxEle = maxEle,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
                         }
                     }
                 }
@@ -966,39 +980,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             Text("Swipe", color = DuraTextMuted, fontSize = 12.sp)
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = { gpxPicker.launch("*/*") },
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
-            }
-            OutlinedButton(onClick = toggleHrConnection, shape = RoundedCornerShape(8.dp)) {
-                Text(
-                    when (hrState) {
-                        HrConnectionState.DISCONNECTED -> "Pair HR"
-                        HrConnectionState.SCANNING -> "Scanning..."
-                        HrConnectionState.CONNECTING -> "Connecting..."
-                        HrConnectionState.CONNECTED -> "HR: $heartRateBpm"
-                    }
-                )
-            }
-        }
     }
-}
-
-@Composable
-private fun DashboardDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(DuraBorder.copy(alpha = 0.75f))
-    )
 }
 
 @Composable
@@ -1169,25 +1151,48 @@ fun ElevationChart(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val linePath = Path()
-            points.forEachIndexed { idx, tp ->
-                val x = ((tp.distanceFromStartM / totalDist) * w).toFloat()
-                val y = (h - ((tp.elevationM - minEle) / eleSpan) * h).toFloat()
-                if (idx == 0) linePath.moveTo(x, y) else linePath.lineTo(x, y)
-            }
-
-            drawPath(
-                path = linePath,
-                color = DuraBlue,
-                style = Stroke(width = 4f, cap = StrokeCap.Round)
-            )
-
             val activePt = points[safeIndex]
             val markerX = ((activePt.distanceFromStartM / totalDist) * w).toFloat()
             val markerY = (h - ((activePt.elevationM - minEle) / eleSpan) * h).toFloat()
+            points.zipWithNext().forEach { (start, end) ->
+                val startX = ((start.distanceFromStartM / totalDist) * w).toFloat()
+                val endX = ((end.distanceFromStartM / totalDist) * w).toFloat()
+                val startY = (h - ((start.elevationM - minEle) / eleSpan) * h).toFloat()
+                val endY = (h - ((end.elevationM - minEle) / eleSpan) * h).toFloat()
+                val grade = (end.elevationM - start.elevationM) /
+                    max(1.0, end.distanceFromStartM - start.distanceFromStartM)
+                val gradeColor = Color(interpolatedGradeColor(grade))
+                val areaPath = Path().apply {
+                    moveTo(startX, startY)
+                    lineTo(endX, endY)
+                    lineTo(endX, h)
+                    lineTo(startX, h)
+                    close()
+                }
+                drawPath(path = areaPath, color = gradeColor.copy(alpha = 0.72f))
+                drawLine(
+                    color = gradeColor,
+                    start = Offset(startX, startY),
+                    end = Offset(endX, endY),
+                    strokeWidth = 3.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+
+            drawLine(
+                color = DuraTextSecondary.copy(alpha = 0.6f),
+                start = Offset(markerX, markerY),
+                end = Offset(markerX, h),
+                strokeWidth = 1.dp.toPx()
+            )
             drawCircle(
-                color = DuraAmber,
-                radius = 7f,
+                color = Color.White,
+                radius = 6.dp.toPx(),
+                center = Offset(markerX, markerY)
+            )
+            drawCircle(
+                color = DuraOrange,
+                radius = 3.dp.toPx(),
                 center = Offset(markerX, markerY)
             )
         }
