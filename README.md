@@ -23,8 +23,8 @@ The app keeps the screen on and shows a dark, swipeable ride dashboard with a ma
 
 Swipe horizontally between two pages:
 
-- **Map** keeps the live route map prominent, with speed and heart rate overlaid on the map and distance, grade, and estimated power beneath it. Map zoom and recenter controls are available on this page.
-- **Ride data** shows the complete telemetry summary and elevation profile.
+- **Map** gives 40% of its page to the live route map, 30% to a grade-colored elevation profile with a filled area, and the remaining space to distance, grade, power, GPX, and heart-rate controls.
+- **Ride data** shows the complete telemetry summary, distributed across the page.
 
 The ride-data page contains:
 
@@ -35,7 +35,7 @@ The ride-data page contains:
 - **Moving time** accumulated while speed is at least 8 km/h
 - **Estimated power** in watts
 - **Heart rate** in beats per minute from a paired BLE monitor
-- **Elevation** and remaining route distance
+- **Elevation** and remaining route distance on the map page
 - **Distance completion** as a percentage of the loaded GPX route
 
 The status badges report:
