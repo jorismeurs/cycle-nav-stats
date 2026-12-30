@@ -1151,16 +1151,36 @@ fun ElevationChart(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
+            val bucketCount = (w / 8.dp.toPx()).toInt().coerceIn(24, 64)
+            var pointIndex = 0
+            fun elevationAt(distanceM: Double): Double {
+                while (
+                    pointIndex < points.lastIndex - 1 &&
+                    points[pointIndex + 1].distanceFromStartM < distanceM
+                ) {
+                    pointIndex++
+                }
+                val before = points[pointIndex]
+                val after = points[(pointIndex + 1).coerceAtMost(points.lastIndex)]
+                val distanceSpan = after.distanceFromStartM - before.distanceFromStartM
+                if (distanceSpan <= 0.0) return before.elevationM
+                val fraction = ((distanceM - before.distanceFromStartM) / distanceSpan).coerceIn(0.0, 1.0)
+                return before.elevationM + (after.elevationM - before.elevationM) * fraction
+            }
+
             val activePt = points[safeIndex]
             val markerX = ((activePt.distanceFromStartM / totalDist) * w).toFloat()
             val markerY = (h - ((activePt.elevationM - minEle) / eleSpan) * h).toFloat()
-            points.zipWithNext().forEach { (start, end) ->
-                val startX = ((start.distanceFromStartM / totalDist) * w).toFloat()
-                val endX = ((end.distanceFromStartM / totalDist) * w).toFloat()
-                val startY = (h - ((start.elevationM - minEle) / eleSpan) * h).toFloat()
-                val endY = (h - ((end.elevationM - minEle) / eleSpan) * h).toFloat()
-                val grade = (end.elevationM - start.elevationM) /
-                    max(1.0, end.distanceFromStartM - start.distanceFromStartM)
+            for (bucket in 0 until bucketCount) {
+                val startDistance = totalDist * bucket / bucketCount
+                val endDistance = totalDist * (bucket + 1) / bucketCount
+                val startElevation = elevationAt(startDistance)
+                val endElevation = elevationAt(endDistance)
+                val startX = (bucket.toFloat() / bucketCount) * w
+                val endX = ((bucket + 1f) / bucketCount) * w
+                val startY = (h - ((startElevation - minEle) / eleSpan) * h).toFloat()
+                val endY = (h - ((endElevation - minEle) / eleSpan) * h).toFloat()
+                val grade = (endElevation - startElevation) / max(1.0, endDistance - startDistance)
                 val gradeColor = Color(interpolatedGradeColor(grade))
                 val areaPath = Path().apply {
                     moveTo(startX, startY)
@@ -1174,8 +1194,7 @@ fun ElevationChart(
                     color = gradeColor,
                     start = Offset(startX, startY),
                     end = Offset(endX, endY),
-                    strokeWidth = 3.dp.toPx(),
-                    cap = StrokeCap.Round
+                    strokeWidth = 3.dp.toPx()
                 )
             }
 
