@@ -101,6 +101,35 @@ To install it on an Android device, enable installation from trusted local sourc
 
 ## Build from source
 
-Open the Android source in Android Studio or an equivalent Gradle-based Android build environment with an Android SDK configured. The source uses Jetpack Compose, Material 3, osmdroid, Android Location Services, and Google Play Services Fused Location Provider.
+Open the Android source in Android Studio or an equivalent Gradle-based Android build environment. The source uses Jetpack Compose, Material 3, osmdroid, Android Location Services, and Google Play Services Fused Location Provider.
 
-The repository currently contains the Android source tree and prebuilt APK, but no Gradle wrapper or Gradle build scripts.
+### Test environment
+
+The repository includes a Gradle wrapper and scripts for a reproducible Android test setup.
+
+Requirements:
+
+- Java 17
+- Linux or macOS
+- Internet access for the Android SDK and Gradle dependencies
+- For instrumented tests, a connected Android device or emulator
+
+Install the Android SDK platform and build tools:
+
+```bash
+./scripts/setup_test_env.sh
+```
+
+The script installs SDK Platform 35 and Build Tools 35.0.0 under `~/Android/Sdk`, licenses the SDK, and creates `local.properties` for Gradle.
+
+Run host unit tests and assemble the debug APK:
+
+```bash
+./scripts/run_tests.sh
+```
+
+Run instrumented tests against a connected emulator or device:
+
+```bash
+./scripts/run_tests.sh --instrumented
+```

@@ -14,6 +14,10 @@ captures/
 *.keystore
 keystore.properties
 
+# Android SDK and test emulator state
+.android/
+*.avd/
+
 # OS/editor files
 .DS_Store
 *.swp
