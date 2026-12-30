@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -655,6 +659,13 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         }
     }
 
+    val pagerState = rememberPagerState(pageCount = { 2 })
+    val elevation = trackPoints.getOrNull(closestIndex)?.elevationM
+    val remainingKm = trackPoints.lastOrNull()?.let { last ->
+        max(0.0, (last.distanceFromStartM -
+            (trackPoints.getOrNull(closestIndex)?.distanceFromStartM ?: 0.0)) / 1000.0)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -662,321 +673,320 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(DuraCharcoal)
-                        ) {
-                            AndroidView(
-                                factory = { mapView },
-                                update = { map ->
-                                    if (map.tileProvider.tileSource.name() != cyclosmTileSource.name()) {
-                                        map.setTileSource(cyclosmTileSource)
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f),
+            beyondViewportPageCount = 1
+        ) { page ->
+            if (page == 0) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(DuraCharcoal)
+                    ) {
+                        AndroidView(
+                            factory = { mapView },
+                            update = { map ->
+                                if (map.tileProvider.tileSource.name() != cyclosmTileSource.name()) {
+                                    map.setTileSource(cyclosmTileSource)
+                                }
+                                map.overlays.removeAll { it !== riderOverlay }
+                                if (trackPoints.size >= 2) {
+                                    val backingLine = Polyline(map).apply {
+                                        setPoints(trackPoints.map { it.point })
+                                        outlinePaint.color = android.graphics.Color.parseColor("#CC000000")
+                                        outlinePaint.strokeWidth = 18f
+                                        outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                                        outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                                     }
-
-                                    map.overlays.removeAll { it !== riderOverlay }
-
-                                    if (trackPoints.size >= 2) {
-                                        val backingLine = Polyline(map).apply {
-                                            setPoints(trackPoints.map { it.point })
-                                            outlinePaint.color = android.graphics.Color.parseColor("#CC000000")
-                                            outlinePaint.strokeWidth = 18f
+                                    map.overlays.add(0, backingLine)
+                                    val step = 2
+                                    var i = 0
+                                    var insertIdx = 1
+                                    while (i < trackPoints.lastIndex) {
+                                        val endIdx = (i + step).coerceAtMost(trackPoints.lastIndex)
+                                        val smoothStartIdx = (i - 1).coerceAtLeast(0)
+                                        val smoothEndIdx = (endIdx + 1).coerceAtMost(trackPoints.lastIndex)
+                                        val dEle = trackPoints[smoothEndIdx].elevationM -
+                                            trackPoints[smoothStartIdx].elevationM
+                                        val dDist = max(
+                                            1.0,
+                                            trackPoints[smoothEndIdx].distanceFromStartM -
+                                                trackPoints[smoothStartIdx].distanceFromStartM
+                                        )
+                                        val segmentLine = Polyline(map).apply {
+                                            setPoints(trackPoints.subList(i, endIdx + 1).map { it.point })
+                                            outlinePaint.color = interpolatedGradeColor(dEle / dDist)
+                                            outlinePaint.strokeWidth = 12f
                                             outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                                             outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
                                         }
-                                        map.overlays.add(0, backingLine)
-
-                                        val step = 2
-                                        var i = 0
-                                        var insertIdx = 1
-                                        while (i < trackPoints.lastIndex) {
-                                            val endIdx = (i + step).coerceAtMost(trackPoints.lastIndex)
-                                            val smoothStartIdx = (i - 1).coerceAtLeast(0)
-                                            val smoothEndIdx = (endIdx + 1).coerceAtMost(trackPoints.lastIndex)
-
-                                            val dEle = trackPoints[smoothEndIdx].elevationM - trackPoints[smoothStartIdx].elevationM
-                                            val dDist = max(
-                                                1.0,
-                                                trackPoints[smoothEndIdx].distanceFromStartM - trackPoints[smoothStartIdx].distanceFromStartM
-                                            )
-                                            val segmentGrade = dEle / dDist
-
-                                            val segmentLine = Polyline(map).apply {
-                                                setPoints(trackPoints.subList(i, endIdx + 1).map { it.point })
-                                                outlinePaint.color = interpolatedGradeColor(segmentGrade)
-                                                outlinePaint.strokeWidth = 12f
-                                                outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
-                                                outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
-                                            }
-                                            map.overlays.add(insertIdx++, segmentLine)
-
-                                            i = endIdx
-                                        }
-
-                                        val startMarker = Marker(map).apply {
-                                            position = trackPoints.first().point
-                                            icon = startPinDrawable
-                                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                                            title = "Start"
-                                        }
-                                        val finishMarker = Marker(map).apply {
-                                            position = trackPoints.last().point
-                                            icon = finishPinDrawable
-                                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                                            title = "Finish"
-                                        }
-                                        map.overlays.add(startMarker)
-                                        map.overlays.add(finishMarker)
+                                        map.overlays.add(insertIdx++, segmentLine)
+                                        i = endIdx
                                     }
-
-                                    if (riderOverlay !in map.overlays) {
-                                        map.overlays.add(riderOverlay)
-                                    }
-
-                                    currentLocation?.let { pt ->
-                                        if (autoFollow) {
-                                            map.post {
-                                                isProgrammaticMove = true
-                                                map.mapOrientation = if (courseUp && speedKmh >= 8.0) -bearingDeg else 0f
-                                                map.controller.setCenter(pt)
-                                                isProgrammaticMove = false
-                                                map.invalidate()
-                                            }
-                                        }
-                                    }
-
-                                    if (!autoFollow && !courseUp) {
-                                        map.mapOrientation = 0f
-                                    }
-                                    map.invalidate()
-                                },
-                                modifier = Modifier.fillMaxSize()
-                            )
-
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0xCC0A0A0A))
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    val hrBadgeText = when (hrState) {
-                                        HrConnectionState.DISCONNECTED -> "HR: off"
-                                        HrConnectionState.SCANNING -> "HR: scanning..."
-                                        HrConnectionState.CONNECTING -> "HR: connecting..."
-                                        HrConnectionState.CONNECTED -> {
-                                            val label = hrDeviceName ?: "Coros HR"
-                                            if (heartRateBpm > 0) "$label: $heartRateBpm bpm" else "$label: -- bpm"
-                                        }
-                                    }
-                                    Text(
-                                        text = hrBadgeText,
-                                        color = if (hrState == HrConnectionState.CONNECTED) DuraOrange else DuraTextSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                    map.overlays.add(Marker(map).apply {
+                                        position = trackPoints.first().point
+                                        icon = startPinDrawable
+                                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                        title = "Start"
+                                    })
+                                    map.overlays.add(Marker(map).apply {
+                                        position = trackPoints.last().point
+                                        icon = finishPinDrawable
+                                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                        title = "Finish"
+                                    })
                                 }
-                            }
-
-                            if (!autoFollow && currentLocation != null) {
-                                Button(
-                                    onClick = { autoFollow = true },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(10.dp)
-                                ) {
-                                    Text("Recenter", fontSize = 12.sp)
+                                if (riderOverlay !in map.overlays) map.overlays.add(riderOverlay)
+                                currentLocation?.let { point ->
+                                    if (autoFollow) {
+                                        map.post {
+                                            isProgrammaticMove = true
+                                            map.mapOrientation =
+                                                if (courseUp && speedKmh >= 8.0) -bearingDeg else 0f
+                                            map.controller.setCenter(point)
+                                            isProgrammaticMove = false
+                                            map.invalidate()
+                                        }
+                                    }
                                 }
+                                if (!autoFollow && !courseUp) map.mapOrientation = 0f
+                                map.invalidate()
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        val hrBadgeText = when (hrState) {
+                            HrConnectionState.DISCONNECTED -> "HR: off"
+                            HrConnectionState.SCANNING -> "HR: scanning..."
+                            HrConnectionState.CONNECTING -> "HR: connecting..."
+                            HrConnectionState.CONNECTED -> {
+                                val label = hrDeviceName ?: "Heart rate"
+                                if (heartRateBpm > 0) "$label: $heartRateBpm bpm" else "$label: -- bpm"
                             }
                         }
-
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                StatCard(
-                                    "SPEED", "%.1f".format(speedKmh), "km/h", Modifier.weight(1f),
-                                    meterColors = speedMeterColors
-                                )
-                                Box(Modifier.width(1.dp).height(54.dp).background(DuraBorder))
-                                StatCard(
-                                    "HEART RATE", if (heartRateBpm > 0) "$heartRateBpm" else "--", "bpm",
-                                    Modifier.weight(1f), meterColors = heartRateMeterColors
-                                )
-                            }
-                            DashboardDivider()
-                            DashboardStatRow(
-                                rowHeight = 76.dp,
-                                left = {
-                                    StatCard(
-                                        "DISTANCE", "%.2f".format(distanceKm), "km", it,
-                                        cardHeight = 76.dp
-                                    )
-                                },
-                                right = {
-                                    val elevation = trackPoints.getOrNull(closestIndex)?.elevationM
-                                    StatCard(
-                                        "ELEVATION", elevation?.toInt()?.toString() ?: "--", "m", it,
-                                        cardHeight = 76.dp
-                                    )
-                                }
-                            )
-                            DashboardDivider()
-                            DashboardStatRow(
-                                left = {
-                                    StatCard(
-                                        "AVERAGE SPEED", "%.1f".format(averageSpeedKmh), "km/h", it,
-                                        valueFontSize = 22.sp
-                                    )
-                                },
-                                right = {
-                                    StatCard(
-                                        "EST. POWER", "$estimatedWatts", "W", it,
-                                        valueFontSize = 22.sp
-                                    )
-                                }
-                            )
-                            DashboardDivider()
-                            DashboardStatRow(
-                                left = {
-                                    StatCard(
-                                        "MOVING TIME", formatDuration(movingSeconds), "", it,
-                                        valueFontSize = 22.sp
-                                    )
-                                },
-                                right = {
-                                    StatCard(
-                                        "AVERAGE POWER", "$averageWatts", "W",
-                                        it, valueFontSize = 22.sp
-                                    )
-                                }
-                            )
-                            DashboardDivider()
-                            DashboardStatRow(
-                                left = {
-                                    StatCard(
-                                        "GRADIENT (LAST 10 M)", currentGradePercent?.let { "%.1f".format(it) } ?: "--",
-                                        "%", it, valueFontSize = 22.sp
-                                    )
-                                },
-                                right = {
-                                    WindDirectionCard(relativeDirectionDeg = relativeWindDirectionDeg, modifier = it)
-                                }
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = windConditions?.let {
-                                        "Wind: %.1f m/s from %s".format(
-                                            it.speedMps,
-                                            windDirectionName(it.directionDeg)
-                                        )
-                                    } ?: "Wind: $windStatus",
-                                    color = if (windConditions == null) DuraTextMuted else DuraTextSecondary,
-                                    fontSize = 13.sp
-                                )
-                                completionPercent?.let {
-                                    Text(
-                                        "Route: %.0f%%".format(it),
-                                        color = DuraTextSecondary,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(104.dp)
-                                .padding(vertical = 8.dp)
-                        ) {
-                            if (trackPoints.size < 2) {
-                                Text(
-                                    text = "Load a GPX file to see the elevation profile",
-                                    color = DuraTextMuted,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.align(Alignment.Center)
-                                )
-                            } else {
-                                val currentEle = trackPoints.getOrNull(closestIndex)?.elevationM ?: 0.0
-                                val totalMeters = trackPoints.last().distanceFromStartM
-                                val currentTrackMeters = trackPoints.getOrNull(closestIndex)?.distanceFromStartM ?: 0.0
-                                val remainingKm = max(0.0, (totalMeters - currentTrackMeters) / 1000.0)
-                                val minEle = trackPoints.minOf { it.elevationM }
-                                val maxEle = trackPoints.maxOf { it.elevationM }
-
-                                Column(modifier = Modifier.fillMaxSize()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            "ELEVATION",
-                                            fontSize = 11.sp,
-                                            color = DuraTextMuted,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            "${currentEle.toInt()} m  •  ${"%.1f".format(remainingKm)} km left",
-                                            fontSize = 12.sp,
-                                            color = DuraTextSecondary
-                                        )
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    ElevationChart(
-                                        points = trackPoints,
-                                        currentIndex = closestIndex,
-                                        minEle = minEle,
-                                        maxEle = maxEle,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                            }
-                        }
-
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(10.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xCC0A0A0A))
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Button(
-                                onClick = { gpxPicker.launch("*/*") },
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
-                            }
+                            Text(
+                                text = "%.1f km/h".format(speedKmh),
+                                color = DuraText,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = hrBadgeText,
+                                color = if (hrState == HrConnectionState.CONNECTED) DuraOrange else DuraTextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             OutlinedButton(
-                                onClick = toggleHrConnection,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    when (hrState) {
-                                        HrConnectionState.DISCONNECTED -> "Pair HR"
-                                        HrConnectionState.SCANNING -> "Scanning..."
-                                        HrConnectionState.CONNECTING -> "Connecting..."
-                                        HrConnectionState.CONNECTED -> "HR: $heartRateBpm"
-                                    }
+                                onClick = { mapView.controller.zoomIn() },
+                                modifier = Modifier.size(44.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                            ) { Text("+", fontSize = 24.sp) }
+                            OutlinedButton(
+                                onClick = { mapView.controller.zoomOut() },
+                                modifier = Modifier.size(44.dp),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                            ) { Text("−", fontSize = 24.sp) }
+                        }
+                        if (!autoFollow && currentLocation != null) {
+                            Button(
+                                onClick = { autoFollow = true },
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp)
+                            ) { Text("Recenter", fontSize = 12.sp) }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(DuraCharcoal)
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StatCard("DISTANCE", "%.2f".format(distanceKm), "km", Modifier.weight(1f),
+                            valueFontSize = 24.sp)
+                        StatCard("GRADE", currentGradePercent?.let { "%.1f".format(it) } ?: "--",
+                            "%", Modifier.weight(1f), valueFontSize = 24.sp)
+                        StatCard("POWER", "$estimatedWatts", "W", Modifier.weight(1f),
+                            valueFontSize = 24.sp)
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        "RIDE DATA",
+                        color = DuraText,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        StatCard("SPEED", "%.1f".format(speedKmh), "km/h", Modifier.weight(1f),
+                            meterColors = speedMeterColors)
+                        Box(Modifier.width(1.dp).height(54.dp).background(DuraBorder))
+                        StatCard("HEART RATE", if (heartRateBpm > 0) "$heartRateBpm" else "--",
+                            "bpm", Modifier.weight(1f), meterColors = heartRateMeterColors)
+                    }
+                    DashboardDivider()
+                    DashboardStatRow(
+                        rowHeight = 76.dp,
+                        left = { StatCard("DISTANCE", "%.2f".format(distanceKm), "km", it, cardHeight = 76.dp) },
+                        right = { StatCard("ELEVATION", elevation?.toInt()?.toString() ?: "--",
+                            "m", it, cardHeight = 76.dp) }
+                    )
+                    DashboardDivider()
+                    DashboardStatRow(
+                        left = { StatCard("AVERAGE SPEED", "%.1f".format(averageSpeedKmh), "km/h", it,
+                            valueFontSize = 22.sp) },
+                        right = { StatCard("EST. POWER", "$estimatedWatts", "W", it, valueFontSize = 22.sp) }
+                    )
+                    DashboardDivider()
+                    DashboardStatRow(
+                        left = { StatCard("MOVING TIME", formatDuration(movingSeconds), "", it, valueFontSize = 22.sp) },
+                        right = { StatCard("AVERAGE POWER", "$averageWatts", "W", it, valueFontSize = 22.sp) }
+                    )
+                    DashboardDivider()
+                    DashboardStatRow(
+                        left = {
+                            StatCard("GRADIENT (LAST 10 M)",
+                                currentGradePercent?.let { "%.1f".format(it) } ?: "--", "%",
+                                it, valueFontSize = 22.sp)
+                        },
+                        right = { WindDirectionCard(relativeDirectionDeg = relativeWindDirectionDeg, modifier = it) }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = windConditions?.let {
+                                "Wind: %.1f m/s from %s".format(it.speedMps, windDirectionName(it.directionDeg))
+                            } ?: "Wind: $windStatus",
+                            color = if (windConditions == null) DuraTextMuted else DuraTextSecondary,
+                            fontSize = 13.sp
+                        )
+                        completionPercent?.let {
+                            Text("Route: %.0f%%".format(it), color = DuraTextSecondary, fontSize = 13.sp)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(126.dp).padding(vertical = 8.dp)
+                    ) {
+                        if (trackPoints.size < 2) {
+                            Text(
+                                "Load a GPX file to see the elevation profile",
+                                color = DuraTextMuted,
+                                fontSize = 13.sp,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        } else {
+                            val currentEle = elevation ?: 0.0
+                            val minEle = trackPoints.minOf { it.elevationM }
+                            val maxEle = trackPoints.maxOf { it.elevationM }
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("ELEVATION", fontSize = 11.sp, color = DuraTextMuted,
+                                        fontWeight = FontWeight.SemiBold)
+                                    Text("${currentEle.toInt()} m  •  ${"%.1f".format(remainingKm ?: 0.0)} km left",
+                                        fontSize = 12.sp, color = DuraTextSecondary)
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                ElevationChart(
+                                    points = trackPoints,
+                                    currentIndex = closestIndex,
+                                    minEle = minEle,
+                                    maxEle = maxEle,
+                                    modifier = Modifier.fillMaxSize()
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (pagerState.currentPage == 0) "MAP" else "RIDE DATA",
+                color = DuraText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.width(10.dp))
+            repeat(2) { index ->
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 3.dp)
+                        .size(if (pagerState.currentPage == index) 9.dp else 6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (pagerState.currentPage == index) DuraOrange else DuraTextMuted)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Text("Swipe", color = DuraTextMuted, fontSize = 12.sp)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = { gpxPicker.launch("*/*") },
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
+            }
+            OutlinedButton(onClick = toggleHrConnection, shape = RoundedCornerShape(8.dp)) {
+                Text(
+                    when (hrState) {
+                        HrConnectionState.DISCONNECTED -> "Pair HR"
+                        HrConnectionState.SCANNING -> "Scanning..."
+                        HrConnectionState.CONNECTING -> "Connecting..."
+                        HrConnectionState.CONNECTED -> "HR: $heartRateBpm"
+                    }
+                )
+            }
         }
     }
 }
