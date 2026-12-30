@@ -705,18 +705,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                     var insertIdx = 1
                                     while (i < trackPoints.lastIndex) {
                                         val endIdx = (i + step).coerceAtMost(trackPoints.lastIndex)
-                                        val smoothStartIdx = (i - 1).coerceAtLeast(0)
-                                        val smoothEndIdx = (endIdx + 1).coerceAtMost(trackPoints.lastIndex)
-                                        val dEle = trackPoints[smoothEndIdx].elevationM -
-                                            trackPoints[smoothStartIdx].elevationM
-                                        val dDist = max(
-                                            1.0,
-                                            trackPoints[smoothEndIdx].distanceFromStartM -
-                                                trackPoints[smoothStartIdx].distanceFromStartM
-                                        )
                                         val segmentLine = Polyline(map).apply {
                                             setPoints(trackPoints.subList(i, endIdx + 1).map { it.point })
-                                            outlinePaint.color = interpolatedGradeColor(dEle / dDist)
+                                            outlinePaint.color = interpolatedGradeColor(
+                                                routeSegmentGrade(trackPoints, i, endIdx)
+                                            )
                                             outlinePaint.strokeWidth = 12f
                                             outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
                                             outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
@@ -1140,6 +1133,22 @@ fun ElevationChart(
     val totalDist = max(1.0, points.last().distanceFromStartM)
     val eleSpan = max(1.0, maxEle - minEle)
     val safeIndex = currentIndex.coerceIn(0, points.lastIndex)
+    val gradeSegments = remember(points) {
+        buildList {
+            var startIndex = 0
+            while (startIndex < points.lastIndex) {
+                val endIndex = (startIndex + 2).coerceAtMost(points.lastIndex)
+                add(
+                    Triple(
+                        points[startIndex].distanceFromStartM,
+                        points[endIndex].distanceFromStartM,
+                        routeSegmentGrade(points, startIndex, endIndex)
+                    )
+                )
+                startIndex = endIndex
+            }
+        }
+    }
 
     Column(modifier = modifier) {
         Canvas(
@@ -1151,7 +1160,7 @@ fun ElevationChart(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val bucketCount = (w / 8.dp.toPx()).toInt().coerceIn(24, 64)
+            val bucketCount = (w / 4.dp.toPx()).toInt().coerceIn(48, 160)
             var pointIndex = 0
             fun elevationAt(distanceM: Double): Double {
                 while (
@@ -1168,19 +1177,28 @@ fun ElevationChart(
                 return before.elevationM + (after.elevationM - before.elevationM) * fraction
             }
 
+            var gradeSegmentIndex = 0
+
             val activePt = points[safeIndex]
             val markerX = ((activePt.distanceFromStartM / totalDist) * w).toFloat()
             val markerY = (h - ((activePt.elevationM - minEle) / eleSpan) * h).toFloat()
             for (bucket in 0 until bucketCount) {
                 val startDistance = totalDist * bucket / bucketCount
                 val endDistance = totalDist * (bucket + 1) / bucketCount
+                val middleDistance = (startDistance + endDistance) / 2.0
                 val startElevation = elevationAt(startDistance)
                 val endElevation = elevationAt(endDistance)
                 val startX = (bucket.toFloat() / bucketCount) * w
                 val endX = ((bucket + 1f) / bucketCount) * w
                 val startY = (h - ((startElevation - minEle) / eleSpan) * h).toFloat()
                 val endY = (h - ((endElevation - minEle) / eleSpan) * h).toFloat()
-                val grade = (endElevation - startElevation) / max(1.0, endDistance - startDistance)
+                while (
+                    gradeSegmentIndex < gradeSegments.lastIndex &&
+                    middleDistance > gradeSegments[gradeSegmentIndex].second
+                ) {
+                    gradeSegmentIndex++
+                }
+                val grade = gradeSegments[gradeSegmentIndex].third
                 val gradeColor = Color(interpolatedGradeColor(grade))
                 val areaPath = Path().apply {
                     moveTo(startX, startY)
@@ -1226,6 +1244,18 @@ fun ElevationChart(
 }
 
 private data class GradeStop(val grade: Double, val color: Int)
+
+private fun routeSegmentGrade(points: List<TrackPoint>, startIndex: Int, endIndex: Int): Double {
+    val smoothStartIndex = (startIndex - 1).coerceAtLeast(0)
+    val smoothEndIndex = (endIndex + 1).coerceAtMost(points.lastIndex)
+    val elevationChange =
+        points[smoothEndIndex].elevationM - points[smoothStartIndex].elevationM
+    val distanceChange = max(
+        1.0,
+        points[smoothEndIndex].distanceFromStartM - points[smoothStartIndex].distanceFromStartM
+    )
+    return elevationChange / distanceChange
+}
 
 private val gradeStops = listOf(
     GradeStop(-0.08, android.graphics.Color.parseColor("#2E7D32")),
