@@ -1330,12 +1330,17 @@ private fun elevationAtDistance(points: List<TrackPoint>, distanceM: Double): Do
 }
 
 private val gradeStops = listOf(
+    GradeStop(-0.12, android.graphics.Color.parseColor("#1B5E20")),
     GradeStop(-0.08, android.graphics.Color.parseColor("#2E7D32")),
+    GradeStop(-0.04, android.graphics.Color.parseColor("#8BC34A")),
     GradeStop(-0.015, android.graphics.Color.parseColor("#66BB6A")),
     GradeStop(0.0, android.graphics.Color.parseColor("#29B6F6")),
     GradeStop(0.015, android.graphics.Color.parseColor("#29B6F6")),
+    GradeStop(0.03, android.graphics.Color.parseColor("#FFEB3B")),
     GradeStop(0.05, android.graphics.Color.parseColor("#FFA726")),
-    GradeStop(0.09, android.graphics.Color.parseColor("#FF1744"))
+    GradeStop(0.07, android.graphics.Color.parseColor("#F4511E")),
+    GradeStop(0.09, android.graphics.Color.parseColor("#FF1744")),
+    GradeStop(0.12, android.graphics.Color.parseColor("#AD1457"))
 )
 
 private fun interpolatedGradeColor(grade: Double): Int {
