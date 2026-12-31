@@ -86,14 +86,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.example.bikecomp.ui.theme.BikeCompTheme
-import com.example.bikecomp.ui.theme.DuraBlack
-import com.example.bikecomp.ui.theme.DuraCharcoal
-import com.example.bikecomp.ui.theme.DuraGreen
-import com.example.bikecomp.ui.theme.DuraOrange
-import com.example.bikecomp.ui.theme.DuraText
-import com.example.bikecomp.ui.theme.DuraTextMuted
-import com.example.bikecomp.ui.theme.DuraTextSecondary
-import com.example.bikecomp.ui.theme.DuraBorder
+import com.example.bikecomp.ui.theme.PanelBlack
+import com.example.bikecomp.ui.theme.PanelCharcoal
+import com.example.bikecomp.ui.theme.PanelGreen
+import com.example.bikecomp.ui.theme.PanelOrange
+import com.example.bikecomp.ui.theme.PanelText
+import com.example.bikecomp.ui.theme.PanelTextMuted
+import com.example.bikecomp.ui.theme.PanelTextSecondary
+import com.example.bikecomp.ui.theme.PanelBorder
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -520,7 +520,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                 currentSpeedKmh
             } else {
                 previousSmoothedSpeedKmh!! +
-                    smoothingAlpha * (currentSpeedKmh - previousSmoothedSpeedKmh!!)
+                        smoothingAlpha * (currentSpeedKmh - previousSmoothedSpeedKmh!!)
             }
 
             val accelerationMps2 = if (previousSmoothedSpeedKmh == null || deltaSpeedMs <= 0.0) {
@@ -658,13 +658,13 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     val elevation = trackPoints.getOrNull(closestIndex)?.elevationM
     val remainingKm = trackPoints.lastOrNull()?.let { last ->
         max(0.0, (last.distanceFromStartM -
-            (trackPoints.getOrNull(closestIndex)?.distanceFromStartM ?: 0.0)) / 1000.0)
+                (trackPoints.getOrNull(closestIndex)?.distanceFromStartM ?: 0.0)) / 1000.0)
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DuraBlack)
+            .background(PanelBlack)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -682,7 +682,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             .weight(4f)
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(DuraCharcoal)
+                            .background(PanelCharcoal)
                     ) {
                         AndroidView(
                             factory = { mapView },
@@ -770,13 +770,13 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         ) {
                             Text(
                                 text = "%.1f km/h".format(speedKmh),
-                                color = DuraText,
+                                color = PanelText,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = hrBadgeText,
-                                color = if (hrState == HrConnectionState.CONNECTED) DuraOrange else DuraTextSecondary,
+                                color = if (hrState == HrConnectionState.CONNECTED) PanelOrange else PanelTextSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -818,17 +818,17 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("ELEVATION", fontSize = 11.sp, color = DuraTextMuted,
+                            Text("ELEVATION", fontSize = 11.sp, color = PanelTextMuted,
                                 fontWeight = FontWeight.SemiBold)
                             if (elevation != null && remainingKm != null) {
                                 Text("${elevation.toInt()} m  •  ${"%.1f".format(remainingKm)} km left",
-                                    fontSize = 12.sp, color = DuraTextSecondary)
+                                    fontSize = 12.sp, color = PanelTextSecondary)
                             }
                         }
                         if (trackPoints.size < 2) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Text("Load a GPX file to see the elevation profile",
-                                    color = DuraTextMuted, fontSize = 13.sp)
+                                    color = PanelTextMuted, fontSize = 13.sp)
                             }
                         } else {
                             ElevationChart(
@@ -849,7 +849,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(DuraCharcoal)
+                                .background(PanelCharcoal)
                                 .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -891,7 +891,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                 ) {
                     Text(
                         "RIDE DATA",
-                        color = DuraText,
+                        color = PanelText,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(vertical = 4.dp)
@@ -902,7 +902,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                     ) {
                         StatCard("SPEED", "%.1f".format(speedKmh), "km/h", Modifier.weight(1f),
                             meterColors = speedMeterColors)
-                        Box(Modifier.width(1.dp).height(54.dp).background(DuraBorder))
+                        Box(Modifier.width(1.dp).height(54.dp).background(PanelBorder))
                         StatCard("HEART RATE", if (heartRateBpm > 0) "$heartRateBpm" else "--",
                             "bpm", Modifier.weight(1f), meterColors = heartRateMeterColors)
                     }
@@ -918,7 +918,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         right = { StatCard("EST. POWER", "$estimatedWatts", "W", it, valueFontSize = 22.sp) }
                     )
                     DashboardStatRow(
-                        left = { StatCard("MOVING TIME", formatDuration(movingSeconds), "", it, valueFontSize = 22.sp) },
+                        left = { StatCard("MOVING TIME", formatPaneltion(movingSeconds), "", it, valueFontSize = 22.sp) },
                         right = { StatCard("AVERAGE POWER", "$averageWatts", "W", it, valueFontSize = 22.sp) }
                     )
                     DashboardStatRow(
@@ -937,11 +937,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             text = windConditions?.let {
                                 "Wind: %.1f m/s from %s".format(it.speedMps, windDirectionName(it.directionDeg))
                             } ?: "Wind: $windStatus",
-                            color = if (windConditions == null) DuraTextMuted else DuraTextSecondary,
+                            color = if (windConditions == null) PanelTextMuted else PanelTextSecondary,
                             fontSize = 13.sp
                         )
                         completionPercent?.let {
-                            Text("Route: %.0f%%".format(it), color = DuraTextSecondary, fontSize = 13.sp)
+                            Text("Route: %.0f%%".format(it), color = PanelTextSecondary, fontSize = 13.sp)
                         }
                     }
                 }
@@ -955,7 +955,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         ) {
             Text(
                 if (pagerState.currentPage == 0) "MAP" else "RIDE DATA",
-                color = DuraText,
+                color = PanelText,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -966,11 +966,11 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                         .padding(horizontal = 3.dp)
                         .size(if (pagerState.currentPage == index) 9.dp else 6.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(if (pagerState.currentPage == index) DuraOrange else DuraTextMuted)
+                        .background(if (pagerState.currentPage == index) PanelOrange else PanelTextMuted)
                 )
             }
             Spacer(Modifier.width(10.dp))
-            Text("Swipe", color = DuraTextMuted, fontSize = 12.sp)
+            Text("Swipe", color = PanelTextMuted, fontSize = 12.sp)
         }
 
     }
@@ -991,7 +991,7 @@ private fun DashboardStatRow(
             Modifier
                 .width(1.dp)
                 .height(rowHeight - 10.dp)
-                .background(DuraBorder)
+                .background(PanelBorder)
         )
         right(Modifier.weight(1f))
     }
@@ -1017,7 +1017,7 @@ fun StatCard(
         Text(
             label,
             fontSize = 10.sp,
-            color = DuraTextSecondary,
+            color = PanelTextSecondary,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.6.sp
         )
@@ -1028,7 +1028,7 @@ fun StatCard(
             Text(
                 value,
                 fontSize = valueFontSize,
-                color = DuraText,
+                color = PanelText,
                 fontWeight = FontWeight.Bold,
                 fontStyle = FontStyle.Italic,
                 lineHeight = valueFontSize
@@ -1036,7 +1036,7 @@ fun StatCard(
             Text(
                 unit,
                 fontSize = 11.sp,
-                color = DuraTextSecondary,
+                color = PanelTextSecondary,
                 modifier = Modifier.padding(bottom = 3.dp)
             )
         }
@@ -1072,7 +1072,7 @@ private fun WindDirectionCard(relativeDirectionDeg: Double?, modifier: Modifier 
         Text(
             "WIND DIRECTION",
             fontSize = 10.sp,
-            color = DuraTextSecondary,
+            color = PanelTextSecondary,
             fontWeight = FontWeight.Medium,
             letterSpacing = 0.6.sp
         )
@@ -1086,12 +1086,12 @@ private fun WindDirectionCard(relativeDirectionDeg: Double?, modifier: Modifier 
                         else -> "CROSS"
                     },
                     fontSize = 18.sp,
-                    color = DuraText,
+                    color = PanelText,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 6.dp)
                 )
             } else {
-                Text("--", fontSize = 22.sp, color = DuraTextMuted, fontWeight = FontWeight.Bold)
+                Text("--", fontSize = 22.sp, color = PanelTextMuted, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1101,7 +1101,7 @@ private fun WindDirectionCard(relativeDirectionDeg: Double?, modifier: Modifier 
 private fun WindDirectionArrow(relativeDirectionDeg: Double) {
     Canvas(modifier = Modifier.size(24.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val arrowColor = DuraOrange
+        val arrowColor = PanelOrange
         rotate(relativeDirectionDeg.toFloat(), center) {
             drawLine(
                 color = arrowColor,
@@ -1217,7 +1217,7 @@ fun ElevationChart(
             }
 
             drawLine(
-                color = DuraTextSecondary.copy(alpha = 0.6f),
+                color = PanelTextSecondary.copy(alpha = 0.6f),
                 start = Offset(markerX, markerY),
                 end = Offset(markerX, h),
                 strokeWidth = 1.dp.toPx()
@@ -1228,7 +1228,7 @@ fun ElevationChart(
                 center = Offset(markerX, markerY)
             )
             drawCircle(
-                color = DuraOrange,
+                color = PanelOrange,
                 radius = 3.dp.toPx(),
                 center = Offset(markerX, markerY)
             )
@@ -1237,8 +1237,8 @@ fun ElevationChart(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("0 km", fontSize = 10.sp, color = DuraTextMuted)
-            Text("${"%.1f".format(totalDist / 1000.0)} km", fontSize = 10.sp, color = DuraTextMuted)
+            Text("0 km", fontSize = 10.sp, color = PanelTextMuted)
+            Text("${"%.1f".format(totalDist / 1000.0)} km", fontSize = 10.sp, color = PanelTextMuted)
         }
     }
 }
@@ -1333,7 +1333,7 @@ internal fun routeGradePercent(
 internal fun relativeWindDirection(windDirectionDeg: Double, riderBearingDeg: Double): Double =
     (windDirectionDeg - riderBearingDeg).mod(360.0)
 
-private fun formatDuration(totalSeconds: Long): String {
+private fun formatPaneltion(totalSeconds: Long): String {
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60
@@ -1347,8 +1347,8 @@ private fun formatDuration(totalSeconds: Long): String {
 private fun fetchWindConditions(latitude: Double, longitude: Double): WindConditions {
     val url = URL(
         "https://api.open-meteo.com/v1/forecast" +
-            "?latitude=$latitude&longitude=$longitude" +
-            "&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms"
+                "?latitude=$latitude&longitude=$longitude" +
+                "&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms"
     )
     val connection = url.openConnection() as HttpURLConnection
     try {
@@ -1400,12 +1400,12 @@ private fun estimateRouteGrade(
 
     val distanceDeltaM =
         trackPoints[endIndex].distanceFromStartM -
-            trackPoints[startIndex].distanceFromStartM
+                trackPoints[startIndex].distanceFromStartM
     if (distanceDeltaM < 10.0) return 0.0
 
     val elevationDeltaM =
         trackPoints[endIndex].elevationM -
-            trackPoints[startIndex].elevationM
+                trackPoints[startIndex].elevationM
     return (elevationDeltaM / distanceDeltaM).coerceIn(-0.25, 0.25)
 }
 
