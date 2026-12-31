@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -1264,6 +1265,39 @@ fun ElevationChart(
         ) {
             Text("0 km", fontSize = 10.sp, color = PanelTextMuted)
             Text("${"%.1f".format(totalDist / 1000.0)} km", fontSize = 10.sp, color = PanelTextMuted)
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 56.dp, top = 3.dp, end = 2.dp)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(4.dp))
+            ) {
+                val gradeRange = gradeStops.last().grade - gradeStops.first().grade
+                val colorStops = gradeStops.map { stop ->
+                    ((stop.grade - gradeStops.first().grade) / gradeRange).toFloat() to
+                            Color(stop.color)
+                }.toTypedArray()
+                drawRect(brush = Brush.horizontalGradient(*colorStops))
+                drawLine(
+                    color = Color.White.copy(alpha = 0.8f),
+                    start = Offset(size.width / 2f, 0f),
+                    end = Offset(size.width / 2f, size.height),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("-12% downhill", fontSize = 9.sp, color = PanelTextMuted)
+                Text("0% flat", fontSize = 9.sp, color = PanelTextMuted)
+                Text("+12% uphill", fontSize = 9.sp, color = PanelTextMuted)
+            }
         }
     }
 }
