@@ -1270,14 +1270,12 @@ fun ElevationChart(
 
 private data class GradeStop(val grade: Double, val color: Int)
 
-private fun routeSegmentGrade(points: List<TrackPoint>, startIndex: Int, endIndex: Int): Double {
-    val smoothStartIndex = (startIndex - 1).coerceAtLeast(0)
-    val smoothEndIndex = (endIndex + 1).coerceAtMost(points.lastIndex)
+internal fun routeSegmentGrade(points: List<TrackPoint>, startIndex: Int, endIndex: Int): Double {
     val elevationChange =
-        points[smoothEndIndex].elevationM - points[smoothStartIndex].elevationM
+        points[endIndex].elevationM - points[startIndex].elevationM
     val distanceChange = max(
         1.0,
-        points[smoothEndIndex].distanceFromStartM - points[smoothStartIndex].distanceFromStartM
+        points[endIndex].distanceFromStartM - points[startIndex].distanceFromStartM
     )
     return elevationChange / distanceChange
 }
