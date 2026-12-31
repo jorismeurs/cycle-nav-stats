@@ -1134,22 +1134,6 @@ fun ElevationChart(
     val totalDist = max(1.0, points.last().distanceFromStartM)
     val eleSpan = max(1.0, maxEle - minEle)
     val safeIndex = currentIndex.coerceIn(0, points.lastIndex)
-    val gradeSegments = remember(points) {
-        buildList {
-            var startIndex = 0
-            while (startIndex < points.lastIndex) {
-                val endIndex = startIndex + 1
-                add(
-                    Triple(
-                        points[startIndex].distanceFromStartM,
-                        points[endIndex].distanceFromStartM,
-                        routeProfileSegmentGrade(points, startIndex, endIndex)
-                    )
-                )
-                startIndex = endIndex
-            }
-        }
-    }
 
     Column(modifier = modifier) {
         Row(
@@ -1195,28 +1179,19 @@ fun ElevationChart(
                     return before.elevationM + (after.elevationM - before.elevationM) * fraction
                 }
 
-                var gradeSegmentIndex = 0
-
                 val activePt = points[safeIndex]
                 val markerX = ((activePt.distanceFromStartM / totalDist) * w).toFloat()
                 val markerY = (h - ((activePt.elevationM - minEle) / eleSpan) * h).toFloat()
                 for (bucket in 0 until bucketCount) {
                     val startDistance = totalDist * bucket / bucketCount
                     val endDistance = totalDist * (bucket + 1) / bucketCount
-                    val middleDistance = (startDistance + endDistance) / 2.0
                     val startElevation = elevationAt(startDistance)
                     val endElevation = elevationAt(endDistance)
                     val startX = (bucket.toFloat() / bucketCount) * w
                     val endX = ((bucket + 1f) / bucketCount) * w
                     val startY = (h - ((startElevation - minEle) / eleSpan) * h).toFloat()
                     val endY = (h - ((endElevation - minEle) / eleSpan) * h).toFloat()
-                    while (
-                        gradeSegmentIndex < gradeSegments.lastIndex &&
-                        middleDistance > gradeSegments[gradeSegmentIndex].second
-                    ) {
-                        gradeSegmentIndex++
-                    }
-                    val grade = gradeSegments[gradeSegmentIndex].third
+                    val grade = routeProfileSegmentGrade(points, startDistance, endDistance)
                     val gradeColor = Color(interpolatedGradeColor(grade))
                     val areaPath = Path().apply {
                         moveTo(startX, startY)
@@ -1316,18 +1291,9 @@ internal fun routeSegmentGrade(points: List<TrackPoint>, startIndex: Int, endInd
 
 internal fun routeProfileSegmentGrade(
     points: List<TrackPoint>,
-    startIndex: Int,
-    endIndex: Int,
-    windowM: Double = 10.0
+    startDistanceM: Double,
+    endDistanceM: Double
 ): Double {
-    val segmentMidpoint =
-        (points[startIndex].distanceFromStartM + points[endIndex].distanceFromStartM) / 2.0
-    val halfWindowM = windowM / 2.0
-    val startDistanceM = max(points.first().distanceFromStartM, segmentMidpoint - halfWindowM)
-    val endDistanceM = minOf(
-        points.last().distanceFromStartM,
-        segmentMidpoint + halfWindowM
-    )
     val elevationChange =
         elevationAtDistance(points, endDistanceM) - elevationAtDistance(points, startDistanceM)
     return elevationChange / max(1.0, endDistanceM - startDistanceM)
