@@ -1151,87 +1151,112 @@ fun ElevationChart(
     }
 
     Column(modifier = modifier) {
-        Canvas(
+        Row(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth()
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val w = size.width
-            val h = size.height
-            if (w <= 0f || h <= 0f) return@Canvas
-
-            val bucketCount = (w / 4.dp.toPx()).toInt().coerceIn(48, 160)
-            var pointIndex = 0
-            fun elevationAt(distanceM: Double): Double {
-                while (
-                    pointIndex < points.lastIndex - 1 &&
-                    points[pointIndex + 1].distanceFromStartM < distanceM
-                ) {
-                    pointIndex++
-                }
-                val before = points[pointIndex]
-                val after = points[(pointIndex + 1).coerceAtMost(points.lastIndex)]
-                val distanceSpan = after.distanceFromStartM - before.distanceFromStartM
-                if (distanceSpan <= 0.0) return before.elevationM
-                val fraction = ((distanceM - before.distanceFromStartM) / distanceSpan).coerceIn(0.0, 1.0)
-                return before.elevationM + (after.elevationM - before.elevationM) * fraction
+            Column(
+                modifier = Modifier
+                    .width(52.dp)
+                    .fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End
+            ) {
+                Text("${maxEle.toInt()} m", fontSize = 10.sp, color = PanelTextMuted)
+                Text("${minEle.toInt()} m", fontSize = 10.sp, color = PanelTextMuted)
             }
+            Canvas(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+                    .padding(start = 4.dp)
+            ) {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) return@Canvas
 
-            var gradeSegmentIndex = 0
+                val bucketCount = (w / 4.dp.toPx()).toInt().coerceIn(48, 160)
+                var pointIndex = 0
+                fun elevationAt(distanceM: Double): Double {
+                    while (
+                        pointIndex < points.lastIndex - 1 &&
+                        points[pointIndex + 1].distanceFromStartM < distanceM
+                    ) {
+                        pointIndex++
+                    }
+                    val before = points[pointIndex]
+                    val after = points[(pointIndex + 1).coerceAtMost(points.lastIndex)]
+                    val distanceSpan = after.distanceFromStartM - before.distanceFromStartM
+                    if (distanceSpan <= 0.0) return before.elevationM
+                    val fraction = ((distanceM - before.distanceFromStartM) / distanceSpan).coerceIn(0.0, 1.0)
+                    return before.elevationM + (after.elevationM - before.elevationM) * fraction
+                }
 
-            val activePt = points[safeIndex]
-            val markerX = ((activePt.distanceFromStartM / totalDist) * w).toFloat()
-            val markerY = (h - ((activePt.elevationM - minEle) / eleSpan) * h).toFloat()
-            for (bucket in 0 until bucketCount) {
-                val startDistance = totalDist * bucket / bucketCount
-                val endDistance = totalDist * (bucket + 1) / bucketCount
-                val middleDistance = (startDistance + endDistance) / 2.0
-                val startElevation = elevationAt(startDistance)
-                val endElevation = elevationAt(endDistance)
-                val startX = (bucket.toFloat() / bucketCount) * w
-                val endX = ((bucket + 1f) / bucketCount) * w
-                val startY = (h - ((startElevation - minEle) / eleSpan) * h).toFloat()
-                val endY = (h - ((endElevation - minEle) / eleSpan) * h).toFloat()
-                while (
-                    gradeSegmentIndex < gradeSegments.lastIndex &&
-                    middleDistance > gradeSegments[gradeSegmentIndex].second
-                ) {
-                    gradeSegmentIndex++
+                var gradeSegmentIndex = 0
+
+                val activePt = points[safeIndex]
+                val markerX = ((activePt.distanceFromStartM / totalDist) * w).toFloat()
+                val markerY = (h - ((activePt.elevationM - minEle) / eleSpan) * h).toFloat()
+                for (bucket in 0 until bucketCount) {
+                    val startDistance = totalDist * bucket / bucketCount
+                    val endDistance = totalDist * (bucket + 1) / bucketCount
+                    val middleDistance = (startDistance + endDistance) / 2.0
+                    val startElevation = elevationAt(startDistance)
+                    val endElevation = elevationAt(endDistance)
+                    val startX = (bucket.toFloat() / bucketCount) * w
+                    val endX = ((bucket + 1f) / bucketCount) * w
+                    val startY = (h - ((startElevation - minEle) / eleSpan) * h).toFloat()
+                    val endY = (h - ((endElevation - minEle) / eleSpan) * h).toFloat()
+                    while (
+                        gradeSegmentIndex < gradeSegments.lastIndex &&
+                        middleDistance > gradeSegments[gradeSegmentIndex].second
+                    ) {
+                        gradeSegmentIndex++
+                    }
+                    val grade = gradeSegments[gradeSegmentIndex].third
+                    val gradeColor = Color(interpolatedGradeColor(grade))
+                    val areaPath = Path().apply {
+                        moveTo(startX, startY)
+                        lineTo(endX, endY)
+                        lineTo(endX, h)
+                        lineTo(startX, h)
+                        close()
+                    }
+                    drawPath(path = areaPath, color = gradeColor.copy(alpha = 0.72f))
+                    drawLine(
+                        color = gradeColor,
+                        start = Offset(startX, startY),
+                        end = Offset(endX, endY),
+                        strokeWidth = 3.dp.toPx()
+                    )
                 }
-                val grade = gradeSegments[gradeSegmentIndex].third
-                val gradeColor = Color(interpolatedGradeColor(grade))
-                val areaPath = Path().apply {
-                    moveTo(startX, startY)
-                    lineTo(endX, endY)
-                    lineTo(endX, h)
-                    lineTo(startX, h)
-                    close()
-                }
-                drawPath(path = areaPath, color = gradeColor.copy(alpha = 0.72f))
+
                 drawLine(
-                    color = gradeColor,
-                    start = Offset(startX, startY),
-                    end = Offset(endX, endY),
-                    strokeWidth = 3.dp.toPx()
+                    color = PanelTextMuted.copy(alpha = 0.6f),
+                    start = Offset(0f, 0f),
+                    end = Offset(0f, h),
+                    strokeWidth = 1.dp.toPx()
+                )
+
+                drawLine(
+                    color = PanelTextSecondary.copy(alpha = 0.6f),
+                    start = Offset(markerX, markerY),
+                    end = Offset(markerX, h),
+                    strokeWidth = 1.dp.toPx()
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 6.dp.toPx(),
+                    center = Offset(markerX, markerY)
+                )
+                drawCircle(
+                    color = PanelOrange,
+                    radius = 3.dp.toPx(),
+                    center = Offset(markerX, markerY)
                 )
             }
-
-            drawLine(
-                color = PanelTextSecondary.copy(alpha = 0.6f),
-                start = Offset(markerX, markerY),
-                end = Offset(markerX, h),
-                strokeWidth = 1.dp.toPx()
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 6.dp.toPx(),
-                center = Offset(markerX, markerY)
-            )
-            drawCircle(
-                color = PanelOrange,
-                radius = 3.dp.toPx(),
-                center = Offset(markerX, markerY)
-            )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
