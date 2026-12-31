@@ -1137,12 +1137,12 @@ fun ElevationChart(
         buildList {
             var startIndex = 0
             while (startIndex < points.lastIndex) {
-                val endIndex = (startIndex + 2).coerceAtMost(points.lastIndex)
+                val endIndex = startIndex + 1
                 add(
                     Triple(
                         points[startIndex].distanceFromStartM,
                         points[endIndex].distanceFromStartM,
-                        routeSegmentGrade(points, startIndex, endIndex)
+                        routeProfileSegmentGrade(points, startIndex, endIndex)
                     )
                 )
                 startIndex = endIndex
@@ -1278,6 +1278,55 @@ internal fun routeSegmentGrade(points: List<TrackPoint>, startIndex: Int, endInd
         points[endIndex].distanceFromStartM - points[startIndex].distanceFromStartM
     )
     return elevationChange / distanceChange
+}
+
+internal fun routeProfileSegmentGrade(
+    points: List<TrackPoint>,
+    startIndex: Int,
+    endIndex: Int,
+    windowM: Double = 10.0
+): Double {
+    val segmentMidpoint =
+        (points[startIndex].distanceFromStartM + points[endIndex].distanceFromStartM) / 2.0
+    val halfWindowM = windowM / 2.0
+    val startDistanceM = max(points.first().distanceFromStartM, segmentMidpoint - halfWindowM)
+    val endDistanceM = minOf(
+        points.last().distanceFromStartM,
+        segmentMidpoint + halfWindowM
+    )
+    val elevationChange =
+        elevationAtDistance(points, endDistanceM) - elevationAtDistance(points, startDistanceM)
+    return elevationChange / max(1.0, endDistanceM - startDistanceM)
+}
+
+private fun elevationAtDistance(points: List<TrackPoint>, distanceM: Double): Double {
+    if (distanceM <= points.first().distanceFromStartM) return points.first().elevationM
+    if (distanceM >= points.last().distanceFromStartM) return points.last().elevationM
+
+    var low = 0
+    var high = points.lastIndex
+    while (low < high) {
+        val middle = (low + high) / 2
+        if (points[middle].distanceFromStartM < distanceM) {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    var afterIndex = low
+    while (
+        afterIndex < points.lastIndex &&
+        points[afterIndex].distanceFromStartM <= points[afterIndex - 1].distanceFromStartM
+    ) {
+        afterIndex++
+    }
+
+    val before = points[afterIndex - 1]
+    val after = points[afterIndex]
+    val span = after.distanceFromStartM - before.distanceFromStartM
+    if (span <= 0.0) return after.elevationM
+    val fraction = ((distanceM - before.distanceFromStartM) / span).coerceIn(0.0, 1.0)
+    return before.elevationM + (after.elevationM - before.elevationM) * fraction
 }
 
 private val gradeStops = listOf(

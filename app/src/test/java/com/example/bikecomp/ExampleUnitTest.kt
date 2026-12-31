@@ -62,6 +62,23 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun routeProfileGradeKeepsSmallGradientsAndReducesPointNoise() {
+        val gradualClimb = listOf(
+            TrackPoint(GeoPoint(51.0, 5.0), 100.0, 0.0),
+            TrackPoint(GeoPoint(51.0, 5.001), 100.25, 5.0),
+            TrackPoint(GeoPoint(51.0, 5.002), 100.5, 10.0)
+        )
+        val noisyBump = listOf(
+            TrackPoint(GeoPoint(51.0, 5.0), 100.0, 0.0),
+            TrackPoint(GeoPoint(51.0, 5.001), 110.0, 5.0),
+            TrackPoint(GeoPoint(51.0, 5.002), 100.0, 10.0)
+        )
+
+        assertEquals(0.05, routeProfileSegmentGrade(gradualClimb, 0, 1), 0.001)
+        assertEquals(0.0, routeProfileSegmentGrade(noisyBump, 0, 1), 0.001)
+    }
+
+    @Test
     fun averageSpeedUsesMovingTime() {
         assertEquals(18.0, averageSpeedKmh(5.0, 1000L), 0.001)
         assertEquals(0.0, averageSpeedKmh(0.0, 0L), 0.001)
