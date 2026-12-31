@@ -8,34 +8,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DuraText,
-    onPrimary = DuraBlack,
-    secondary = DuraBlue,
-    onSecondary = DuraBlack,
-    tertiary = DuraOrange,
-    onTertiary = DuraBlack,
-    background = DuraBlack,
-    onBackground = DuraText,
-    surface = DuraCharcoal,
-    onSurface = DuraText,
-    surfaceVariant = DuraSurface,
-    onSurfaceVariant = DuraTextSecondary,
-    outline = DuraBorder,
-    outlineVariant = DuraBorder
+    primary = PanelText,
+    onPrimary = PanelBlack,
+    secondary = PanelBlue,
+    onSecondary = PanelBlack,
+    tertiary = PanelOrange,
+    onTertiary = PanelBlack,
+    background = PanelBlack,
+    onBackground = PanelText,
+    surface = PanelCharcoal,
+    onSurface = PanelText,
+    surfaceVariant = PanelSurface,
+    onSurfaceVariant = PanelTextSecondary,
+    outline = PanelBorder,
+    outlineVariant = PanelBorder
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = DuraBlack,
-    onPrimary = DuraText,
-    secondary = DuraBlue,
-    onSecondary = DuraBlack,
-    tertiary = DuraOrange,
-    onTertiary = DuraBlack,
+    primary = PanelBlack,
+    onPrimary = PanelText,
+    secondary = PanelBlue,
+    onSecondary = PanelBlack,
+    tertiary = PanelOrange,
+    onTertiary = PanelBlack,
     background = Color(0xFFF4F4F0),
-    onBackground = DuraBlack,
+    onBackground = PanelBlack,
     surface = Color(0xFFFFFFFF),
-    onSurface = DuraBlack,
-    outline = DuraBorder
+    onSurface = PanelBlack,
+    outline = PanelBorder
 )
 
 @Composable
