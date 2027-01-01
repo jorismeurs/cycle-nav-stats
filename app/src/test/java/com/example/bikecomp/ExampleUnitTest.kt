@@ -86,6 +86,13 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun powerMeterMeasurementParsesSignedWattsFromCyclingPowerData() {
+        assertEquals(1234, BlePowerMeterManager.parsePowerWatts(byteArrayOf(0, 0, 0xD2.toByte(), 0x04)))
+        assertEquals(-10, BlePowerMeterManager.parsePowerWatts(byteArrayOf(0, 0, 0xF6.toByte(), 0xFF.toByte())))
+        assertNull(BlePowerMeterManager.parsePowerWatts(byteArrayOf(0, 0, 1)))
+    }
+
+    @Test
     fun routeCompletionIsClampedToRouteLength() {
         val points = listOf(
             TrackPoint(GeoPoint(51.0, 5.0), 0.0, 0.0),

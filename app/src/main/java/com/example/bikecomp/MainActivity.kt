@@ -274,6 +274,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     var rideStartTimeMs by remember { mutableStateOf<Long?>(null) }
     var lastFixTimeMs by remember { mutableStateOf<Long?>(null) }
     var estimatedWatts by remember { mutableStateOf(0) }
+    var powerMeterWatts by remember { mutableStateOf<Int?>(null) }
+    var powerMeterState by remember { mutableStateOf(PowerMeterConnectionState.DISCONNECTED) }
     var totalEstimatedWatts by remember { mutableLongStateOf(0L) }
     var powerSampleCount by remember { mutableLongStateOf(0L) }
     var bearingDeg by remember { mutableFloatStateOf(0f) }
@@ -299,6 +301,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
 
     val averageSpeedKmh = averageSpeedKmh(distanceKm, movingSeconds)
     val averageWatts = averageWatts(totalEstimatedWatts, powerSampleCount)
+    val currentWatts = powerMeterWatts ?: estimatedWatts
     val completionPercent = routeCompletionPercent(trackPoints, closestIndex)
     val currentGradePercent = routeGradePercent(trackPoints, closestIndex)
     val relativeWindDirectionDeg = windConditions?.takeIf { hasRidingDirection }?.let {
@@ -340,9 +343,23 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
         )
     }
 
+    val powerMeterManager = remember {
+        BlePowerMeterManager(
+            context = context,
+            onWatts = { watts -> powerMeterWatts = watts },
+            onStateChange = { state, _ ->
+                powerMeterState = state
+                if (state == PowerMeterConnectionState.DISCONNECTED) {
+                    powerMeterWatts = null
+                }
+            }
+        )
+    }
+
     DisposableEffect(Unit) {
         onDispose {
             hrManager.disconnect()
+            powerMeterManager.disconnect()
         }
     }
 
@@ -351,6 +368,14 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
     ) { results ->
         if (results.values.all { it }) {
             hrManager.startScanAndConnect()
+        }
+    }
+
+    val powerMeterPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results.values.all { it }) {
+            powerMeterManager.startScanAndConnect()
         }
     }
 
@@ -372,6 +397,27 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             }
         } else {
             hrManager.startScanAndConnect()
+        }
+    }
+
+    val togglePowerMeterConnection: () -> Unit = {
+        if (powerMeterState != PowerMeterConnectionState.DISCONNECTED) {
+            powerMeterManager.disconnect()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val needed = arrayOf(
+                Manifest.permission.BLUETOOTH_SCAN,
+                Manifest.permission.BLUETOOTH_CONNECT
+            )
+            val hasAll = needed.all {
+                ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+            }
+            if (hasAll) {
+                powerMeterManager.startScanAndConnect()
+            } else {
+                powerMeterPermissionLauncher.launch(needed)
+            }
+        } else {
+            powerMeterManager.startScanAndConnect()
         }
     }
 
@@ -583,7 +629,8 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
             } else {
                 0
             }
-            totalEstimatedWatts += estimatedWatts.toLong()
+            val rideWatts = powerMeterWatts ?: estimatedWatts
+            totalEstimatedWatts += rideWatts.toLong()
             powerSampleCount++
 
             val elapsedSec = ((nowMs - (rideStartTimeMs ?: nowMs)) / 1000L).coerceAtLeast(0L)
@@ -592,7 +639,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                 speedKmh = smoothedSpeedKmh.toFloat(),
                 distanceKm = distanceKm.toFloat(),
                 movingSeconds = movingSeconds,
-                watts = estimatedWatts,
+                watts = rideWatts,
                 heartRateBpm = heartRateBpm
             )
             telemetryHistory = (telemetryHistory + sample).takeLast(900)
@@ -759,6 +806,12 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 if (heartRateBpm > 0) "$label: $heartRateBpm bpm" else "$label: -- bpm"
                             }
                         }
+                        val powerMeterBadgeText = when (powerMeterState) {
+                            PowerMeterConnectionState.DISCONNECTED -> "Power: estimated"
+                            PowerMeterConnectionState.SCANNING -> "PM: scanning..."
+                            PowerMeterConnectionState.CONNECTING -> "PM: connecting..."
+                            PowerMeterConnectionState.CONNECTED -> "PM: ${powerMeterWatts ?: "--"} W"
+                        }
                         Row(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
@@ -778,6 +831,16 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                             Text(
                                 text = hrBadgeText,
                                 color = if (hrState == HrConnectionState.CONNECTED) PanelOrange else PanelTextSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = powerMeterBadgeText,
+                                color = if (powerMeterState == PowerMeterConnectionState.CONNECTED) {
+                                    PanelOrange
+                                } else {
+                                    PanelTextSecondary
+                                },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -858,7 +921,7 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 valueFontSize = 24.sp)
                             StatCard("GRADE", currentGradePercent?.let { "%.1f".format(it) } ?: "--",
                                 "%", Modifier.weight(1f), valueFontSize = 24.sp)
-                            StatCard("POWER", "$estimatedWatts", "W", Modifier.weight(1f),
+                            StatCard("POWER", "$currentWatts", "W", Modifier.weight(1f),
                                 valueFontSize = 24.sp)
                         }
                         Row(
@@ -871,6 +934,19 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(if (trackPoints.isEmpty()) "Load GPX" else "Change GPX")
+                            }
+                            OutlinedButton(
+                                onClick = togglePowerMeterConnection,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    when (powerMeterState) {
+                                        PowerMeterConnectionState.DISCONNECTED -> "Pair PM"
+                                        PowerMeterConnectionState.SCANNING -> "Scanning..."
+                                        PowerMeterConnectionState.CONNECTING -> "Connecting..."
+                                        PowerMeterConnectionState.CONNECTED -> "PM: $currentWatts W"
+                                    }
+                                )
                             }
                             OutlinedButton(onClick = toggleHrConnection, shape = RoundedCornerShape(8.dp)) {
                                 Text(
@@ -916,7 +992,15 @@ fun SimpleBikeScreen(locationClient: FusedLocationProviderClient) {
                     DashboardStatRow(
                         left = { StatCard("AVERAGE SPEED", "%.1f".format(averageSpeedKmh), "km/h", it,
                             valueFontSize = 22.sp) },
-                        right = { StatCard("EST. POWER", "$estimatedWatts", "W", it, valueFontSize = 22.sp) }
+                        right = {
+                            StatCard(
+                                if (powerMeterWatts == null) "EST. POWER" else "METER POWER",
+                                "$currentWatts",
+                                "W",
+                                it,
+                                valueFontSize = 22.sp
+                            )
+                        }
                     )
                     DashboardStatRow(
                         left = { StatCard("MOVING TIME", formatPaneltion(movingSeconds), "", it, valueFontSize = 22.sp) },
