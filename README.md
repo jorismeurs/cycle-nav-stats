@@ -1,6 +1,6 @@
 # BikeComp
 
-BikeComp 1.0 is a portrait-oriented Android cycling dashboard built with Jetpack Compose. It combines live GPS telemetry, CyclOSM/OpenStreetMap map data, GPX route visualization, elevation data, Bluetooth power-meter support with a calculated-power fallback, and optional Bluetooth Low Energy heart-rate monitoring.
+BikeComp 1.0 is a portrait-oriented Android cycling dashboard built with Jetpack Compose. It combines live GPS telemetry, CyclOSM map data, GPX route visualization, elevation data, Bluetooth power-meter support with a calculated-power fallback, and optional Bluetooth Low Energy heart-rate monitoring.
 
 The app keeps the screen on and shows a dark, swipeable ride dashboard with a map-focused navigation page and a detailed ride-data page.
 
