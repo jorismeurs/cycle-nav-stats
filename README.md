@@ -1,6 +1,6 @@
 # BikeComp
 
-BikeComp 1.0 is a portrait-oriented Android cycling dashboard built with Jetpack Compose. It combines live GPS telemetry, CyclOSM/OpenStreetMap map data, GPX route visualization, elevation data, estimated power, and optional Bluetooth Low Energy heart-rate monitoring.
+BikeComp 1.0 is a portrait-oriented Android cycling dashboard built with Jetpack Compose. It combines live GPS telemetry, CyclOSM/OpenStreetMap map data, GPX route visualization, elevation data, Bluetooth power-meter support with a calculated-power fallback, and optional Bluetooth Low Energy heart-rate monitoring.
 
 The app keeps the screen on and shows a dark, swipeable ride dashboard with a map-focused navigation page and a detailed ride-data page.
 
@@ -13,6 +13,7 @@ The app keeps the screen on and shows a dark, swipeable ride dashboard with a ma
 - Start with a default map position and automatically center loaded routes.
 - Color route segments by estimated grade.
 - Track speed, distance, moving time, and estimated power.
+- Pair a Bluetooth LE cycling power meter and use its live readings instead of estimated power.
 - Automatically import current wind speed and direction for the GPS location.
 - Pair a Bluetooth LE heart-rate monitor and display live heart rate.
 - View an elevation profile with current elevation and remaining route distance.
@@ -31,9 +32,9 @@ The ride-data page contains:
 - **Speed** in km/h
 - **Distance** accumulated from accepted GPS position updates
 - **Average speed** calculated from accumulated distance and moving time
-- **Average wattage** calculated from all estimated-power samples since the ride was reset
+- **Average wattage** calculated from the power samples (meter readings when available, otherwise estimated power) since the ride was reset
 - **Moving time** accumulated while speed is at least 8 km/h
-- **Estimated power** in watts
+- **Power** in watts, from a connected power meter or the existing estimate when no meter is connected
 - **Heart rate** in beats per minute from a paired BLE monitor
 - **Elevation** and remaining route distance on the map page
 - **Distance completion** as a percentage of the loaded GPX route
@@ -64,6 +65,12 @@ Heart-rate data is displayed on the dashboard. The BLE parser supports both 8-bi
 
 On Android 12 and newer, BikeComp requests `BLUETOOTH_SCAN` and `BLUETOOTH_CONNECT` at pairing time. On older Android versions, it starts BLE scanning without requesting those runtime permissions.
 
+## Power meter support
+
+Use **Pair PM** to scan for a Bluetooth LE cycling power meter that provides the standard Cycling Power Service. While connected, live meter readings replace the calculated power on the dashboard and are included in ride power samples. If the meter is disconnected or no reading is available yet, BikeComp continues using its calculated power estimate. Selecting the button while scanning or connected stops the scan or disconnects the meter.
+
+Power-meter scanning uses the same Bluetooth permissions as heart-rate pairing.
+
 ## Location and power estimate
 
 BikeComp requests fine and coarse location permissions and uses Android's Fused Location Provider for high-accuracy current and last-known positions. GPS bearing is used for course-up navigation when the rider is moving at least 8 km/h.
@@ -80,13 +87,13 @@ When route and GPS data are available, estimated power is calculated from speed 
 - Maximum modeled downhill/uphill grade clamping
 - Drivetrain efficiency: 97%
 
-Power is zero below 1 km/h. This is an estimate, not a calibrated power-meter reading.
+Calculated power is zero below 1 km/h. It is an estimate, not a calibrated power-meter reading; a connected meter's reported watts are used instead.
 
 ## Requirements
 
 - Android device with GPS and location services
 - Fine or coarse location permission for live ride tracking
-- Bluetooth enabled for an optional BLE heart-rate monitor
+- Bluetooth enabled for optional BLE heart-rate and cycling power meters
 - Android 12 or newer requires Bluetooth scan and connection permissions for pairing
 - Internet access for the CyclOSM tiles and attribution
 - Device storage access through the system file picker to load GPX files
